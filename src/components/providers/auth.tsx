@@ -1,23 +1,20 @@
-import { HerculesAuthProvider } from "@usehercules/auth/react";
+import { ClerkProvider } from "@clerk/react";
+
+const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  if (!publishableKey) {
+    return (
+      <div className="flex h-svh items-center justify-center p-6 text-center">
+        <p className="max-w-md text-sm text-muted-foreground">
+          Sign-in isn't set up yet. Add VITE_CLERK_PUBLISHABLE_KEY to .env.local and restart.
+        </p>
+      </div>
+    );
+  }
   return (
-    <HerculesAuthProvider
-      authority={import.meta.env.VITE_HERCULES_OIDC_AUTHORITY!}
-      client_id={import.meta.env.VITE_HERCULES_OIDC_CLIENT_ID!}
-      userManagerSettings={{
-        prompt: import.meta.env.VITE_HERCULES_OIDC_PROMPT ?? "select_account",
-        response_type:
-          import.meta.env.VITE_HERCULES_OIDC_RESPONSE_TYPE ?? "code",
-        scope:
-          import.meta.env.VITE_HERCULES_OIDC_SCOPE ??
-          "openid profile email offline_access",
-        redirect_uri:
-          import.meta.env.VITE_HERCULES_OIDC_REDIRECT_URI ??
-          `${window.location.origin}/auth/callback`,
-      }}
-    >
+    <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
       {children}
-    </HerculesAuthProvider>
+    </ClerkProvider>
   );
 }

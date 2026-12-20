@@ -13,6 +13,7 @@
     "prettier-check": "prettier --check ."
   },
   "dependencies": {
+    "@clerk/react": "^6.22.3",
     "@hookform/resolvers": "^5.4.0",
     "@tanstack/ai": "1.2.0",
     "@tanstack/ai-client": "1.1.0",

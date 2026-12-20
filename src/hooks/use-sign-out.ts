@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useMutation } from "convex/react";
-import { useAuth } from "@usehercules/auth/react";
+import { useAuth } from "@/hooks/use-auth.ts";
 import { api } from "@/convex/_generated/api.js";
 import { usePushNotifications } from "@/hooks/use-push-notifications.ts";
 import { clearOfflineData } from "@/lib/offline-cache.ts";
