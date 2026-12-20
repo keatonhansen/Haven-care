@@ -7,7 +7,7 @@
     "dev": "npm-run-all --parallel dev:backend dev:frontend",
     "dev:backend": "convex dev",
     "dev:frontend": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -p tsconfig.app.json --noEmit && vite build",
     "typecheck": "tsc -p convex/tsconfig.json --noEmit && tsc -p tsconfig.app.json --noEmit",
     "test": "vitest run",
     "seed": "convex run seed:run"
