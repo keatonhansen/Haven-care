@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { runFinishedValidator } from "@usehercules/agents/convex";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import { mutation, query } from "./residentServer";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { internal } from "./_generated/api";

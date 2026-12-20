@@ -1,6 +1,29 @@
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { logAction } from "./auditLog";
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
+
+/**
+ * One-time first-admin bootstrap. On a fresh deployment nobody has a role, so nobody can assign
+ * one. Set HAVEN_BOOTSTRAP_ADMIN_EMAIL in the Convex dashboard (Settings > Environment Variables)
+ * to the first administrator's email: when that person signs in, and only while no corporate or
+ * admin account exists yet, they become corporate. Once any corporate/admin exists it does nothing,
+ * so it can't be used to take over a running deployment. Remove the variable afterwards.
+ */
+export async function bootstrapRoleFor(
+  ctx: MutationCtx,
+  identity: { email?: string; emailVerified?: boolean },
+): Promise<"corporate" | null> {
+  const wanted = process.env.HAVEN_BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
+  const email = identity.email?.trim().toLowerCase();
+  if (!wanted || !email || email !== wanted) return null;
+  if (identity.emailVerified === false) return null; // the sign-in provider says this email isn't proven
+  for await (const u of ctx.db.query("users")) {
+    if (u.role === "corporate" || u.role === "admin") return null;
+  }
+  return "corporate";
+}
 
 export const updateCurrentUser = mutation({
   args: {},
@@ -15,11 +38,15 @@ export const updateCurrentUser = mutation({
       )
       .unique();
 
+    const bootstrap = existing?.role ? null : await bootstrapRoleFor(ctx, identity);
+
     if (existing) {
       await ctx.db.patch(existing._id, {
         name: identity.name,
         email: identity.email,
+        ...(bootstrap ? { role: bootstrap } : {}),
       });
+      if (bootstrap) await logBootstrap(ctx, existing._id, identity.email);
       return existing._id;
     }
 
@@ -27,8 +54,11 @@ export const updateCurrentUser = mutation({
       tokenIdentifier: identity.tokenIdentifier,
       name: identity.name,
       email: identity.email,
-      // No role until an administrator assigns one: a new account sees no resident data (security milestone)
+      // No role until an administrator assigns one: a new account sees no resident data (security
+      // milestone). The one exception is the first-admin bootstrap above.
+      ...(bootstrap ? { role: bootstrap } : {}),
     });
+    if (bootstrap) await logBootstrap(ctx, userId, identity.email);
     return userId;
   },
 });
@@ -192,3 +222,15 @@ export const updateStaffHR = mutation({
     await ctx.db.patch(userId, updates);
   },
 });
+
+async function logBootstrap(ctx: MutationCtx, userId: Id<"users">, email: string | undefined) {
+  await logAction(ctx, {
+    action: "role_bootstrap",
+    resourceType: "user",
+    resourceId: userId,
+    resourceLabel: email,
+    after: { role: "corporate" },
+    description: `First administrator set from HAVEN_BOOTSTRAP_ADMIN_EMAIL (${email ?? "no email"})`,
+    priority: "high",
+  });
+}

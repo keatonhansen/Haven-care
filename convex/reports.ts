@@ -1,4 +1,4 @@
-import { query } from "./_generated/server";
+import { query } from "./residentServer";
 import { v } from "convex/values";
 import { getCurrentUser, isCorporate } from "./locationScope.ts";
 import type { QueryCtx } from "./_generated/server";

@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -61,11 +61,12 @@ describe("global search", () => {
     expect(staff[0].subtitle).toContain("Night Nurse");
   });
 
-  it("ignores a community the searcher can't open", async () => {
+  it("returns nothing for a community the searcher can't open", async () => {
     const t = convexTest(schema, modules);
     const { nurse, other } = await setup(t);
     const rows = await nurse.query(api.search.globalSearch, { q: "jane", locationId: other });
-    expect(titles(rows)).toEqual(["Jane Doe", "Janet Prospect"]);
+    expect(rows).toEqual([]);
+    expect(titles(await nurse.query(api.search.globalSearch, { q: "jane" }))).toEqual(["Jane Doe", "Janet Prospect"]);
   });
 
   it("keeps prospects and phone numbers out of operations-only roles", async () => {

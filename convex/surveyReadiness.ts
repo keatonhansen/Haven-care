@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { query, type QueryCtx } from "./_generated/server";
+import { type QueryCtx } from "./_generated/server";
+import { query } from "./residentServer";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { getCurrentUser, resolveLocation } from "./locationScope.ts";
 import { can } from "./permissionGuard.ts";

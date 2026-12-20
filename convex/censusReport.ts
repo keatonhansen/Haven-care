@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { query } from "./residentServer";
 import type { Id } from "./_generated/dataModel.d.ts";
 import { canAccessLocation, getCurrentUser, isCorporate, resolveLocation } from "./locationScope";
 import { monthBounds, monthSummary } from "./censusReportLogic";

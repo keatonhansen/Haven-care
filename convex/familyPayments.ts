@@ -1,5 +1,6 @@
 import { v, ConvexError } from "convex/values";
-import { query, internalQuery, internalMutation } from "./_generated/server";
+import { internalQuery, internalMutation } from "./_generated/server";
+import { query, publicQuery } from "./residentServer";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { internal } from "./_generated/api";
@@ -39,7 +40,7 @@ async function recentPending(ctx: QueryCtx | MutationCtx, invoiceId: Id<"invoice
 
 // ─── Family: statement ──────────────────────────────────────────────────────
 
-export const statement = query({
+export const statement = publicQuery({
   args: { leadId: v.id("leads") },
   handler: async (ctx, args) => {
     const access = await familyBillingAccess(ctx, args.leadId);
@@ -85,7 +86,7 @@ export const statement = query({
 });
 
 /** Cheap check so the portal only shows the Statement tab to billing-enabled family. */
-export const hasBillingAccess = query({
+export const hasBillingAccess = publicQuery({
   args: { leadId: v.id("leads") },
   handler: async (ctx, args) => !!(await familyBillingAccess(ctx, args.leadId)),
 });

@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { query } from "./residentServer";
 import { canAccessLocation, getCurrentUser } from "./locationScope.ts";
 import { can } from "./permissionGuard.ts";
 import { DRILL_TO_ASSISTANCE, type Assistance } from "./evacuationLogic.ts";

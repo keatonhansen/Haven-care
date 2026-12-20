@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -96,7 +96,7 @@ describe("outside visits", () => {
   it("blocks staff at another community", async () => {
     const t = convexTest(schema, modules);
     const { outsider, leadId } = await setup(t);
-    await expect(outsider.identity.mutation(api.outsideVisits.schedule, { leadId, ...visit })).rejects.toThrow(/another community/);
+    await expect(outsider.identity.mutation(api.outsideVisits.schedule, { leadId, ...visit })).rejects.toThrow(/another community|isn't in your community/);
     expect(await outsider.identity.query(api.outsideVisits.forResident, { leadId })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -72,7 +72,7 @@ describe("package log", () => {
     expect(note).toMatchObject({ leadId, visibleToFamily: true });
     expect(note?.content).toMatch(/package from UPS arrived for Jane/);
 
-    await expect(outsider.mutation(api.packageLog.deliver, { ids: [a], handedTo: "Jane" })).rejects.toThrow(/access/);
+    await expect(outsider.mutation(api.packageLog.deliver, { ids: [a], handedTo: "Jane" })).rejects.toThrow(/access|isn't in your community/);
     expect(await desk.mutation(api.packageLog.deliver, { ids: [a, b], handedTo: " Jane Doe " })).toBe(2);
     // A second device handing off the same items does nothing.
     expect(await aide.mutation(api.packageLog.deliver, { ids: [a], handedTo: "Jane" })).toBe(0);

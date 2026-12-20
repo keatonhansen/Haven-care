@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -116,7 +116,7 @@ describe("recording vaccines from a scan", () => {
     const dose = [{ vaccine: "flu" as const, date: "2025-10-02" }];
     await expect(desk.who.mutation(api.residentVaccines.recordFromScan, { id, leadId: rose, doses: dose })).rejects.toThrow(/record vaccines/);
     expect(await desk.who.query(api.residentVaccines.forResident, { leadId: rose })).toBeNull();
-    await expect(awayNurse.who.mutation(api.residentVaccines.add, { leadId: rose, doses: dose })).rejects.toThrow(/not found/);
+    await expect(awayNurse.who.mutation(api.residentVaccines.add, { leadId: rose, doses: dose })).rejects.toThrow(/not found|isn't in your community/);
     await expect(nurse.who.mutation(api.scanInbox.file, { id, target: "vaccine:record", leadId: rose })).rejects.toThrow(/Review and record/);
   });
 

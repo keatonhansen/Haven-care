@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -90,8 +90,8 @@ describe("call lights", () => {
 
     const id = await aide.mutation(api.callLights.start, { locationId, leadId, source: "pendant" });
     await expect(aide.mutation(api.callLights.start, { locationId, leadId, source: "room" })).rejects.toThrow(/already has a call/);
-    await expect(outsider.mutation(api.callLights.start, { locationId, leadId, source: "room" })).rejects.toThrow(/access/);
-    await expect(outsider.mutation(api.callLights.answer, { id })).rejects.toThrow(/access/);
+    await expect(outsider.mutation(api.callLights.start, { locationId, leadId, source: "room" })).rejects.toThrow(/access|isn't in your community/);
+    await expect(outsider.mutation(api.callLights.answer, { id })).rejects.toThrow(/access|isn't in your community/);
 
     let board = await aide.query(api.callLights.board, { locationId });
     expect(board?.open).toHaveLength(1);

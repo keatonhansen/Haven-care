@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { opsMutation as mutation, opsQuery as query } from "./residentServer";
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import type { QueryCtx, MutationCtx } from "./_generated/server";

@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query } from "./residentServer";
 import type { Id } from "./_generated/dataModel.d.ts";
 import { canAccessLocation, getCurrentUser } from "./locationScope.ts";
 import { logAction } from "./auditLog.ts";

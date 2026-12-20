@@ -2,7 +2,7 @@
 
 import OpenAI from "openai";
 import { ConvexError, v } from "convex/values";
-import { action } from "./_generated/server";
+import { action } from "./residentServer";
 import { api, internal } from "./_generated/api";
 import { shiftValidator } from "./careCharting.ts";
 import { ASSISTANT_MODEL } from "./assistantLogic.ts";

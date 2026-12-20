@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -91,14 +91,16 @@ describe("provider connection", () => {
 
     expect(await cna.query(api.providerLink.setup, {})).toBeNull();
     await expect(cna.mutation(api.providerLink.exportSummary, {})).rejects.toThrow(/provider connection/);
-    await expect(nurse.mutation(api.providerLink.exportSummary, { locationId: b })).rejects.toThrow(/access/);
-    await expect(nurse.mutation(api.providerLink.setPatientId, { leadId: otherLead, externalId: "Z" })).rejects.toThrow(/not found/);
+    await expect(nurse.mutation(api.providerLink.exportSummary, { locationId: b })).rejects.toThrow(/access|isn't in your community/);
+    await expect(nurse.mutation(api.providerLink.setPatientId, { leadId: otherLead, externalId: "Z" })).rejects.toThrow(/not found|isn't in your community/);
 
     const before = await nurse.mutation(api.providerLink.exportSummary, {});
     expect(before.missingIds).toBe(1);
     await nurse.mutation(api.providerLink.setPatientId, { leadId: lead, externalId: "CH-7" });
-    const res = await nurse.mutation(api.providerLink.exportSummary, { leadIds: [lead, otherLead] });
-    expect(res.count).toBe(1); // other community's resident is never included
+    // A list that names another community's resident is refused outright
+    await expect(nurse.mutation(api.providerLink.exportSummary, { leadIds: [lead, otherLead] })).rejects.toThrow(/isn't in your community/);
+    const res = await nurse.mutation(api.providerLink.exportSummary, { leadIds: [lead] });
+    expect(res.count).toBe(1);
     expect(res.missingIds).toBe(0);
     expect(res.rows[0]).toMatchObject({
       "Provider Patient ID": "CH-7", Resident: "Jane Doe", "Code Status": "DNR", Allergies: "Penicillin", "Active Medications": "Lisinopril 10 mg Daily",

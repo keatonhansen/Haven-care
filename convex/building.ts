@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { opsMutation as mutation, opsQuery as query } from "./residentServer";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";

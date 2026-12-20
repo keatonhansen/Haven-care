@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel.d.ts";
@@ -18,8 +18,9 @@ async function setup() {
   const ids = await t.run(async (ctx) => {
     const users = await ctx.db.query("users").collect();
     const id = (name: string) => users.find((u) => u.name === name)!._id;
-    for (const u of users) await ctx.db.patch(u._id, { role: "admin" });
-    const leadId = await ctx.db.insert("leads", { firstName: "Ann", lastName: "Lee", stage: "moved_in", createdBy: id("Amy") });
+    const locationId = await ctx.db.insert("locations", { name: "Abbington", slug: "abbington", isActive: true });
+    for (const u of users) await ctx.db.patch(u._id, { role: "admin", locationId });
+    const leadId = await ctx.db.insert("leads", { firstName: "Ann", lastName: "Lee", stage: "moved_in", createdBy: id("Amy"), locationId });
     return { amyId: id("Amy"), benId: id("Ben"), calId: id("Cal"), leadId };
   });
   return { t, amy, ben, cal, ...ids };

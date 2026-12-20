@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -106,8 +106,7 @@ describe("data health check", () => {
     const otherNurse = await makeUser(t, "other-nurse", "nursing", otherLocation);
     const medId = await addMed(t, leadId, "2026-10-01");
 
-    const changed = await otherNurse.identity.mutation(api.dataHealth.discontinueMedications, { ids: [medId] });
-    expect(changed).toBe(0);
+    await expect(otherNurse.identity.mutation(api.dataHealth.discontinueMedications, { ids: [medId] })).rejects.toThrow(/isn't in your community/);
     const med = await t.run((ctx) => ctx.db.get(medId));
     expect(med!.isActive).toBe(true);
   });

@@ -2,7 +2,7 @@
 
 import OpenAI from "openai";
 import { v } from "convex/values";
-import { action } from "./_generated/server";
+import { action } from "./residentServer";
 import { internal } from "./_generated/api";
 import { ConvexError } from "convex/values";
 import { ASSISTANT_MODEL } from "./assistantLogic.ts";

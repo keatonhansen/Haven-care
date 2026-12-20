@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { query } from "./residentServer";
 import { canAccessLocation, getCurrentUser } from "./locationScope.ts";
 
 // Bounded reads: a resident's record never needs more than this to show their moves

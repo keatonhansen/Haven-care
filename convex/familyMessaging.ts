@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, mutation } from "./_generated/server";
+import { query, mutation, publicMutation, publicQuery } from "./residentServer";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { familyMessagesSince, staffReadAt, unreadFamilyMessageCount } from "./unreadCounts.ts";
@@ -172,7 +172,7 @@ export const staffDeleteMessage = mutation({
 
 // ─── Family queries ───────────────────────────────────────────────────────────
 
-export const familyGetMessages = query({
+export const familyGetMessages = publicQuery({
   args: { leadId: v.id("leads") },
   handler: async (ctx, args) => {
     const access = await getFamilyAccessForLead(ctx, args.leadId);
@@ -183,7 +183,7 @@ export const familyGetMessages = query({
 
 // ─── Family mutations ─────────────────────────────────────────────────────────
 
-export const familySendMessage = mutation({
+export const familySendMessage = publicMutation({
   args: {
     leadId: v.id("leads"),
     body: v.string(),
@@ -220,7 +220,7 @@ export const familySendMessage = mutation({
   },
 });
 
-export const familyMarkRead = mutation({
+export const familyMarkRead = publicMutation({
   args: { leadId: v.id("leads") },
   handler: async (ctx, args) => {
     const access = await getFamilyAccessForLead(ctx, args.leadId);

@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -94,7 +94,7 @@ describe("billing export access", () => {
     expect(res.fileName).toBe("st-george-invoices-2026-10-quickbooks.csv");
 
     await billing.mutation(api.billingExport.setCustomerId, { leadId: lead, externalId: "QB-7" });
-    await expect(billing.mutation(api.billingExport.setCustomerId, { leadId: otherLead, externalId: "X" })).rejects.toThrow(/not found/);
+    await expect(billing.mutation(api.billingExport.setCustomerId, { leadId: otherLead, externalId: "X" })).rejects.toThrow(/not found|isn't in your community/);
     const pays = await billing.mutation(api.billingExport.exportMonth, { month: "2026-10", kind: "payments", format: "quickbooks" });
     expect(pays.format).toBe("journal");
     expect(pays.count).toBe(1);

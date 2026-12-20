@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -49,7 +49,7 @@ describe("infection control", () => {
     const { as, otherLead } = await setup();
     const nurse = await as("nursing");
     await expect(nurse.mutation(api.infectionControl.create, { ...fields, personType: "resident", leadId: otherLead }))
-      .rejects.toThrow(/isn't at this community/);
+      .rejects.toThrow(/isn't at this community|isn't in your community/);
   });
 
   it("keeps non-clinical roles out", async () => {
@@ -82,7 +82,7 @@ describe("infection control", () => {
     const id = await cna.mutation(api.infectionControl.create, { ...fields, personType: "staff", staffName: "Kim" });
     await expect(cna.mutation(api.infectionControl.remove, { caseId: id })).rejects.toThrow(/Only nurses/);
     const outsider = await as("admin", otherId);
-    await expect(outsider.mutation(api.infectionControl.remove, { caseId: id })).rejects.toThrow(/Choose a community/);
+    await expect(outsider.mutation(api.infectionControl.remove, { caseId: id })).rejects.toThrow(/Choose a community|isn't in your community/);
     const nurse = await as("nursing");
     await nurse.mutation(api.infectionControl.remove, { caseId: id });
     expect((await nurse.query(api.infectionControl.overview, { today: TODAY }))?.active).toHaveLength(0);

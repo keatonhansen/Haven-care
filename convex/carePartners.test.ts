@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -119,9 +119,9 @@ describe("care partners", () => {
 
     expect((await adminB.query(api.carePartners.list, {}))?.partners).toHaveLength(0);
     expect(await adminB.query(api.carePartners.residents, { partnerId })).toBeNull();
-    await expect(adminB.mutation(api.carePartners.update, { id: partnerId, ...hospice, name: "Hijack" })).rejects.toThrow(/another community/);
-    await expect(adminB.mutation(api.carePartners.assign, { leadId: otherResident, partnerId })).rejects.toThrow(/not found/);
-    await expect(admin.mutation(api.carePartners.assign, { leadId: otherResident, partnerId })).rejects.toThrow(/Not authorized/);
+    await expect(adminB.mutation(api.carePartners.update, { id: partnerId, ...hospice, name: "Hijack" })).rejects.toThrow(/another community|isn't in your community/);
+    await expect(adminB.mutation(api.carePartners.assign, { leadId: otherResident, partnerId })).rejects.toThrow(/not found|isn't in your community/);
+    await expect(admin.mutation(api.carePartners.assign, { leadId: otherResident, partnerId })).rejects.toThrow(/Not authorized|isn't in your community/);
 
     await expect(admin.mutation(api.carePartners.create, { ...hospice, shared: true })).rejects.toThrow(/corporate/);
     const shared = await corp.mutation(api.carePartners.create, { name: "Valley Pharmacy", type: "pharmacy", shared: true, locationId: a });

@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -79,10 +79,10 @@ describe("pharmacy connection", () => {
 
     expect(await cna.query(api.pharmacyLink.setup, {})).toBeNull();
     await expect(cna.mutation(api.pharmacyLink.exportOrders, { includeSent: false })).rejects.toThrow(/pharmacy orders/);
-    await expect(nurse.mutation(api.pharmacyLink.exportOrders, { locationId: b, includeSent: false })).rejects.toThrow(/access/);
+    await expect(nurse.mutation(api.pharmacyLink.exportOrders, { locationId: b, includeSent: false })).rejects.toThrow(/access|isn't in your community/);
 
     await nurse.mutation(api.pharmacyLink.setPatientId, { leadId: lead, externalId: "RX-9" });
-    await expect(nurse.mutation(api.pharmacyLink.setPatientId, { leadId: otherLead, externalId: "Z" })).rejects.toThrow(/not found/);
+    await expect(nurse.mutation(api.pharmacyLink.setPatientId, { leadId: otherLead, externalId: "Z" })).rejects.toThrow(/not found|isn't in your community/);
     expect((await nurse.query(api.pharmacyLink.setup, {}))!.unsentOrders).toBe(1);
 
     const first = await nurse.mutation(api.pharmacyLink.exportOrders, { includeSent: false });

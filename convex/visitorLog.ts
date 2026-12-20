@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
-import { mutation, query } from "./_generated/server";
+import { opsMutation as mutation, opsQuery as query, publicMutation, publicQuery } from "./residentServer";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { logAction } from "./auditLog.ts";
@@ -53,7 +53,7 @@ export const current = query({
 });
 
 /** The lobby tablet only sees first names and last initials of who's signed in. */
-export const kioskBoard = query({
+export const kioskBoard = publicQuery({
   args: { locationId: v.optional(v.id("locations")) },
   handler: async (ctx, args) => {
     const scope = await staffScope(ctx, args.locationId);
@@ -144,7 +144,7 @@ async function matchResident(ctx: MutationCtx, locationId: Id<"locations">, type
   return hits.length === 1 ? hits[0] : null;
 }
 
-export const signIn = mutation({
+export const signIn = publicMutation({
   args: { ...signInFields, locationId: v.optional(v.id("locations")), selfService: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const { user, locationId } = await requireScope(ctx, args.locationId);
@@ -188,7 +188,7 @@ export const signIn = mutation({
   },
 });
 
-export const signOut = mutation({
+export const signOut = publicMutation({
   args: { id: v.id("visitor_logs"), selfService: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const row = await ctx.db.get("visitor_logs", args.id);

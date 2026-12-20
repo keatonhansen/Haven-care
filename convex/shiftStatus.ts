@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { opsQuery as query } from "./residentServer";
 import { getCurrentUser, resolveLocation } from "./locationScope.ts";
 import { can } from "./permissionGuard.ts";
 import { shiftValidator } from "./careCharting.ts";

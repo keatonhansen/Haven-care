@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -58,7 +58,7 @@ describe("medical waste", () => {
     await expect(s.tech.mutation(api.medWaste.recordDestruction, { ...entry, leadId: s.leadId, witnessTitle: "Med Tech" })).rejects.toThrow(/Licensed witness/);
     await expect(s.tech.mutation(api.medWaste.recordDestruction, { ...entry, leadId: s.leadId, witnessName: "tess tech", witnessTitle: "RN" })).rejects.toThrow(/different witness/);
     await expect(s.chef.mutation(api.medWaste.recordDestruction, { ...entry, witnessTitle: "RN" })).rejects.toThrow(/med-passing/);
-    await expect(s.far.mutation(api.medWaste.recordDestruction, { ...entry, leadId: s.leadId, witnessTitle: "RN" })).rejects.toThrow(/another community|access/);
+    await expect(s.far.mutation(api.medWaste.recordDestruction, { ...entry, leadId: s.leadId, witnessTitle: "RN" })).rejects.toThrow(/another community|access|isn't in your community/);
     await expect(s.tech.mutation(api.medWaste.recordDestruction, { ...entry, leadId: s.leadId, witnessTitle: "RN", secondWitnessName: undefined })).rejects.toThrow(/Second witness/);
     await s.tech.mutation(api.medWaste.recordDestruction, { ...entry, leadId: s.leadId, witnessTitle: "RN" });
 

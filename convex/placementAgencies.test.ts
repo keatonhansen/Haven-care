@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -102,10 +102,10 @@ describe("placement agencies", () => {
 
     // Another community can't see, use or change A's agency
     expect((await adminB.query(api.placementAgencies.list, {}))?.agencies).toHaveLength(0);
-    await expect(adminB.mutation(api.placementAgencies.update, { id: agencyId, ...flat, name: "Hijack" })).rejects.toThrow(/another community/);
+    await expect(adminB.mutation(api.placementAgencies.update, { id: agencyId, ...flat, name: "Hijack" })).rejects.toThrow(/another community|isn't in your community/);
     await expect(
       adminB.mutation(api.leads.create, { firstName: "B", lastName: "C", stage: "inquiry", agencyId }),
-    ).rejects.toThrow(/not found/);
+    ).rejects.toThrow(/not found|isn't in your community/);
   });
 
   it("company-wide agencies show at every community and only corporate can change them", async () => {

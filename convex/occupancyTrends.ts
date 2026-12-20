@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { query } from "./residentServer";
 import { getCurrentUser, resolveLocation } from "./locationScope";
 import { buildTrends, daysBetweenDates, monthRange, summarize, type WaitSpan } from "./occupancyTrendsLogic";
 

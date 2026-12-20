@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { mutation, query } from "./residentServer";
 import { v, ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { getCurrentUser, canAccessLocation } from "./locationScope.ts";

@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -122,7 +122,7 @@ describe("lab results", () => {
     expect(await cook.identity.query(api.labs.forResident, { leadId })).toBeNull();
     expect(await outsider.identity.query(api.labs.forResident, { leadId })).toBeNull();
     expect(await outsider.identity.query(api.labs.board, { locationId })).toBeNull();
-    await expect(outsider.identity.mutation(api.labs.order, { leadId, testName: "CBC", orderedOn: TODAY, dueOn: TODAY, today: TODAY })).rejects.toThrow(/access/);
+    await expect(outsider.identity.mutation(api.labs.order, { leadId, testName: "CBC", orderedOn: TODAY, dueOn: TODAY, today: TODAY })).rejects.toThrow(/access|isn't in your community/);
 
     await nurse.identity.mutation(api.labs.cancel, { id, reason: "Provider discontinued" });
     const after = await nurse.identity.query(api.labs.forResident, { leadId });

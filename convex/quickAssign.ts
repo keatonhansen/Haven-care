@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { type QueryCtx } from "./_generated/server";
+import { opsMutation as mutation, opsQuery as query } from "./residentServer";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { getCurrentUser, resolveLocation } from "./locationScope.ts";
 import { logAction } from "./auditLog.ts";

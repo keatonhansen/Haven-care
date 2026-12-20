@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -80,7 +80,7 @@ describe("code status", () => {
     expect(view?.reviews.map((r) => [r.previousStatus, r.status])).toEqual([["full_code", "dnr"], [null, "full_code"]]);
 
     await expect(cna.mutation(api.codeStatus.review, { leadId, status: "full_code", today: TODAY })).rejects.toThrow(/nursing/);
-    await expect(outsider.mutation(api.codeStatus.review, { leadId, status: "full_code", today: TODAY })).rejects.toThrow(/access/);
+    await expect(outsider.mutation(api.codeStatus.review, { leadId, status: "full_code", today: TODAY })).rejects.toThrow(/access|isn't in your community/);
     expect(await outsider.query(api.codeStatus.forResident, { leadId })).toBeNull();
   });
 

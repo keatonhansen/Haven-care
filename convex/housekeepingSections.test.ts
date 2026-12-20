@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -122,7 +122,7 @@ describe("section planner", () => {
     const t = convexTest(schema, modules);
     const { locationId, driver, outsider } = await setup(t);
     await expect(driver.identity.mutation(api.housekeepingSections.savePlan, plan(locationId))).rejects.toThrow(/housekeeping leads/);
-    await expect(outsider.identity.mutation(api.housekeepingSections.savePlan, plan(locationId))).rejects.toThrow(/access/);
+    await expect(outsider.identity.mutation(api.housekeepingSections.savePlan, plan(locationId))).rejects.toThrow(/access|isn't in your community/);
     // Linking a section to staff from another community is refused
     await expect(
       t.withIdentity({ subject: "hk" }).mutation(api.housekeepingSections.savePlan, {

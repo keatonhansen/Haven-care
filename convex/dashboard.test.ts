@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -104,12 +104,15 @@ describe("dashboard summary", () => {
     await expect(nurse.mutation(api.users.setHomeLocation, { locationId: sg })).rejects.toThrow();
   });
 
-  it("ignores a requested community for location staff", async () => {
+  it("shows nothing when location staff ask for another community", async () => {
     const { t, nurse } = await setup();
     const lehi = await t.run(async (ctx) => (await ctx.db.query("locations").collect()).find((l) => l.slug === "lehi")!._id);
     const s = await nurse.query(api.dashboard.getSummary, { locationId: lehi });
-    expect(s.currentResidents).toBe(1);
-    expect(s.totalRooms).toBe(2);
+    expect(s.currentResidents).toBe(0);
+    expect(s.totalRooms).toBe(0);
+    // Their own community still works
+    const own = await nurse.query(api.dashboard.getSummary, {});
+    expect(own.currentResidents).toBe(1);
   });
 
   it("stops counting family messages once read", async () => {

@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, publicMutation, publicQuery } from "./residentServer";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { canAccessLocation, getCurrentUser } from "./locationScope.ts";
@@ -170,7 +170,7 @@ export const decline = mutation({
 // ─── Family portal ───────────────────────────────────────────────────────────
 
 /** What a family member sees: the approved story and their own contributions. */
-export const familyView = query({
+export const familyView = publicQuery({
   args: { leadId: v.id("leads") },
   handler: async (ctx, { leadId }) => {
     const entry = await familyEntry(ctx, leadId);
@@ -195,7 +195,7 @@ export const familyView = query({
   },
 });
 
-export const familySuggest = mutation({
+export const familySuggest = publicMutation({
   args: { leadId: v.id("leads"), section: sectionKeyValidator, text: v.string() },
   handler: async (ctx, args) => {
     const entry = await familyEntry(ctx, args.leadId);
@@ -231,7 +231,7 @@ export const familySuggest = mutation({
   },
 });
 
-export const familyWithdraw = mutation({
+export const familyWithdraw = publicMutation({
   args: { id: v.id("life_story_suggestions") },
   handler: async (ctx, { id }) => {
     const suggestion = await ctx.db.get("life_story_suggestions", id);

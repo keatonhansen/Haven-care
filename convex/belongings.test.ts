@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -61,7 +61,7 @@ describe("belongings inventory", () => {
   it("keeps items per community and tracks sign-offs", async () => {
     const t = convexTest(schema, modules);
     const { desk, outsider, leadId } = await setup(t);
-    await expect(outsider.mutation(api.belongings.add, { leadId, ...ring })).rejects.toThrow(/access/);
+    await expect(outsider.mutation(api.belongings.add, { leadId, ...ring })).rejects.toThrow(/access|isn't in your community/);
     await expect(desk.mutation(api.belongings.acknowledge, { leadId, kind: "move_in", signerName: "Mary", relationship: "Daughter" })).rejects.toThrow(/before/);
 
     const id = await desk.mutation(api.belongings.add, { leadId, ...ring });

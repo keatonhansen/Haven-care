@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { mutation, query, internalMutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import { opsMutation as mutation, opsQuery as query } from "./residentServer";
 import { ConvexError } from "convex/values";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 import { LOCATION_SLUGS, DEFAULT_LOCATION_SLUG } from "./schema.ts";

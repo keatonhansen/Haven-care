@@ -1,4 +1,4 @@
-import { query } from "./_generated/server";
+import { query } from "./residentServer";
 import type { QueryCtx } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";

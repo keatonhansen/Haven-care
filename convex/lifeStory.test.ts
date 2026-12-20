@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -57,7 +57,7 @@ describe("life story", () => {
     expect(view?.story?.preferredName).toBe("Bea");
     expect(view?.story?.sections).toEqual({ hobbies: "Bridge" });
     expect(await outsider.query(api.lifeStory.forResident, { leadId })).toBeNull();
-    await expect(outsider.mutation(api.lifeStory.save, { leadId, sections: {} })).rejects.toThrow(/access/);
+    await expect(outsider.mutation(api.lifeStory.save, { leadId, sections: {} })).rejects.toThrow(/access|isn't in your community/);
   });
 
   it("family suggestions wait for approval, then append to the section", async () => {

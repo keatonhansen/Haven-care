@@ -3,7 +3,8 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel.d.ts";
-import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { mutation, query } from "./residentServer";
 import { requireCorporateOrAdmin } from "./locationScope";
 import { buildResidentCheckPrompt, shouldStartDailyCheck, type RosterRow } from "./residentChecksLogic";
 

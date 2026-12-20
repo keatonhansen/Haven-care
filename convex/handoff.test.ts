@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -258,7 +258,7 @@ describe("per-resident handoff notes", () => {
 
     // Staff at another community can't add notes or read them
     const outsider = await make("out", "nursing", otherLoc);
-    await expect(outsider.identity.mutation(api.handoff.addResidentNote, { ...target, text: "Hi" })).rejects.toThrow(/isn't at this community/);
+    await expect(outsider.identity.mutation(api.handoff.addResidentNote, { ...target, text: "Hi" })).rejects.toThrow(/isn't at this community|isn't in your community/);
     expect(await outsider.identity.query(api.handoff.notesForResident, { leadId })).toBeNull();
     expect(await nurse.identity.query(api.handoff.notesForResident, { leadId: "not-an-id" })).toBeNull();
   });

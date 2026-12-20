@@ -1,4 +1,4 @@
-import { convexTest } from "convex-test";
+import { staffTest as convexTest } from "./staff.testkit";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
@@ -70,7 +70,7 @@ describe("evacuation roster", () => {
     const t = convexTest(schema, modules);
     const { aide, outsider, resident } = await setup(t);
     await expect(aide.identity.mutation(api.evacuation.saveProfile, { leadId: resident, assistance: "independent", needs: [] })).rejects.toThrow(/nursing/);
-    await expect(outsider.identity.mutation(api.evacuation.saveProfile, { leadId: resident, assistance: "independent", needs: [] })).rejects.toThrow(/access/);
+    await expect(outsider.identity.mutation(api.evacuation.saveProfile, { leadId: resident, assistance: "independent", needs: [] })).rejects.toThrow(/access|isn't in your community/);
     const theirs = await outsider.identity.query(api.evacuation.roster, {});
     expect(theirs!.rows).toHaveLength(0);
   });

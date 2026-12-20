@@ -1,4 +1,5 @@
-import { mutation, query, internalMutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import { mutation, query, publicMutation, publicQuery } from "./residentServer";
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
@@ -97,7 +98,7 @@ export const create = mutation({
 });
 
 // Public query — no auth required (for the signing page)
-export const getByToken = query({
+export const getByToken = publicQuery({
   args: { token: v.string() },
   handler: async (ctx, args) => {
     return ctx.db
@@ -121,7 +122,7 @@ export const listForLead = query({
 });
 
 // Called from the public signing page (no auth)
-export const submitSignature = mutation({
+export const submitSignature = publicMutation({
   args: {
     token: v.string(),
     signatureStorageId: v.id("_storage"),
@@ -161,7 +162,7 @@ export const submitSignature = mutation({
 });
 
 // For the signing page to upload the signature image — validated by token, not auth
-export const generateUploadUrl = mutation({
+export const generateUploadUrl = publicMutation({
   args: { token: v.string() },
   handler: async (ctx, args) => {
     // Validate the token corresponds to a pending sign request
