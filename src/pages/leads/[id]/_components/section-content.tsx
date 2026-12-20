@@ -15,6 +15,7 @@ import StageControls from "./stage-controls.tsx";
 import ReferralAgencyCard from "./referral-agency-card.tsx";
 import { ActivitySection, AuditSection, HandoffNotesSection, MovesSection } from "./history-sections.tsx";
 import SensitiveIdentifiersCard from "./sensitive-identifiers-card.tsx";
+import SectionErrorBoundary from "@/components/section-error-boundary.tsx";
 
 // Sections load on demand so the resident record opens fast
 const DocumentChecklist = lazy(() => import("./document-checklist.tsx"));
@@ -112,7 +113,11 @@ type Props = {
 
 /** What each section shows. Every feature the old tabs had is here; only where it lives changed. */
 export default function SectionContent(props: Props) {
-  return <Suspense fallback={<SectionLoading />}>{renderSection(props)}</Suspense>;
+  return (
+    <SectionErrorBoundary resetKey={props.section}>
+      <Suspense fallback={<SectionLoading />}>{renderSection(props)}</Suspense>
+    </SectionErrorBoundary>
+  );
 }
 
 function renderSection({ section, lead, users, onOpen }: Props) {
