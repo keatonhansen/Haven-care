@@ -59,6 +59,9 @@ describe("break-glass rules", () => {
     expect(reasonProblem("fell")).toMatch(/at least/);
     expect(reasonProblem("          ")).toMatch(/at least/);
     expect(reasonProblem("Resident fell, need code status")).toBeNull();
+    // Spec: at least 15 characters
+    expect(reasonProblem("x".repeat(14))).toMatch(/at least 15/);
+    expect(reasonProblem("x".repeat(15))).toBeNull();
     expect(reasonProblem("x".repeat(501))).toMatch(/under/);
   });
 

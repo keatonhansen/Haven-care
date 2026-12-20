@@ -5,7 +5,7 @@
 export const MAX_PIN_ATTEMPTS = 5;
 /** How long one break-glass request opens a record. */
 export const BREAK_GLASS_MINUTES = 60;
-export const MIN_REASON_LENGTH = 10;
+export const MIN_REASON_LENGTH = 15;
 export const MAX_REASON_LENGTH = 500;
 /** Most rows one CSV export can hold. */
 export const MAX_EXPORT_ROWS = 5000;
