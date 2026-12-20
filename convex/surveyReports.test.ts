@@ -16,6 +16,8 @@ async function setup(role: "nursing" | "cna" = "nursing") {
     const user = await ctx.db.query("users").first();
     if (!user) throw new Error("no user");
     await ctx.db.patch(user._id, { role, locationId: locA });
+    // Security milestone: med and resident functions need an unlocked, MFA-verified session
+    { const now = Date.now(); await ctx.db.insert("staff_sessions", { userId: user._id, startedAt: now, lastActivityAt: now, mfaVerifiedAt: now }); }
     const lead = (locationId: typeof locA, firstName: string) =>
       ctx.db.insert("leads", { firstName, lastName: "Test", stage: "moved_in", locationId, createdBy: user._id });
     const leadA = await lead(locA, "Alice");

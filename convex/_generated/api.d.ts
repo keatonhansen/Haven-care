@@ -215,6 +215,7 @@ import type * as refills from "../refills.js";
 import type * as regulationWatch from "../regulationWatch.js";
 import type * as regulationWatchLogic from "../regulationWatchLogic.js";
 import type * as reports from "../reports.js";
+import type * as residentAccess from "../residentAccess.js";
 import type * as residentChecks from "../residentChecks.js";
 import type * as residentChecksLogic from "../residentChecksLogic.js";
 import type * as residentHistory from "../residentHistory.js";
@@ -532,6 +533,7 @@ declare const fullApi: ApiFromModules<{
   regulationWatch: typeof regulationWatch;
   regulationWatchLogic: typeof regulationWatchLogic;
   reports: typeof reports;
+  residentAccess: typeof residentAccess;
   residentChecks: typeof residentChecks;
   residentChecksLogic: typeof residentChecksLogic;
   residentHistory: typeof residentHistory;

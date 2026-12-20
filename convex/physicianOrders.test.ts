@@ -12,7 +12,12 @@ async function makeUser(t: ReturnType<typeof convexTest>, subject: string, role:
   await identity.mutation(api.users.updateCurrentUser, {});
   const current = await identity.query(api.users.getCurrentUser, {});
   if (!current) throw new Error("user not created");
-  await t.run((ctx) => ctx.db.patch(current._id, { role, locationId }));
+  await t.run(async (ctx) => {
+    await ctx.db.patch(current._id, { role, locationId });
+    // Security milestone: med and resident functions need an unlocked, MFA-verified session
+    const now = Date.now();
+    await ctx.db.insert("staff_sessions", { userId: current._id, startedAt: now, lastActivityAt: now, mfaVerifiedAt: now });
+  });
   return identity;
 }
 

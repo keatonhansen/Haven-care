@@ -25,6 +25,8 @@ async function setup() {
     await t.run(async (ctx) => {
       const u = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", `https://convex.test|u-${role}-${locationId}`)).unique();
       await ctx.db.patch(u!._id, { role, locationId });
+      // Security milestone: med and resident functions need an unlocked, MFA-verified session
+      { const now = Date.now(); await ctx.db.insert("staff_sessions", { userId: u!._id, startedAt: now, lastActivityAt: now, mfaVerifiedAt: now }); }
     });
     return user;
   };
@@ -103,6 +105,9 @@ describe("hospital stays and leaves", () => {
         locationId, leadId, residentName: "Ruth Hale", kind: "hospital", reason: "x", outAt: "2026-11-09T05:00:00.000Z",
         status: "returned", endedAt: "2026-11-09T18:00:00.000Z", loggedById: user!._id, loggedByName: "N",
       });
+      // Three days passed on the frozen clock, so the old session timed out: sign in again
+      const now = Date.now();
+      await ctx.db.insert("staff_sessions", { userId: user!._id, startedAt: now, lastActivityAt: now, mfaVerifiedAt: now });
     });
     const pass = await nurse.query(api.medications.getMedPassAllResidents, { date: "2026-11-09", tzOffsetMinutes: 0 });
     expect(pass[0].totalDue).toBe(1);

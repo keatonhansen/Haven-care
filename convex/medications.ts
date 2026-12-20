@@ -1,6 +1,5 @@
 import { query, mutation } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
-import type { QueryCtx, MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel.d.ts";
 import { adjustSupply } from "./refills.ts";
 import { logAction } from "./auditLog.ts";
@@ -9,6 +8,7 @@ import { queueCosign } from "./medOversight.ts";
 import { NURSE_ROLES, describeMedChange } from "./medOversightLogic.ts";
 import { REFUSAL_REASONS, doseBlocker } from "./medAssistLogic.ts";
 import { notifyClinicalStaff } from "./physicianOrders.ts";
+import { inScope, requireMedOf, requireMedWriter, requireResident, requireStaffWithSession, residentFor, staffWithSession } from "./residentAccess.ts";
 
 const refusalReasonValidator = v.union(
   v.literal("declined"), v.literal("asleep"), v.literal("nausea"), v.literal("side_effects"),
@@ -18,23 +18,13 @@ import { leavesDuring, toAway, type AwayInfo } from "./residentLeaves.ts";
 import { awayAt, localDayBounds, windowInstant } from "./residentLeavesLogic.ts";
 import { minutesIntoDayAt, summarizePass, tallyDoses } from "./medPassLogic.ts";
 
-async function requireUser(ctx: QueryCtx | MutationCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
-  const user = await ctx.db
-    .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
-    .unique();
-  if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
-  return user;
-}
-
 // ─── Medications CRUD ─────────────────────────────────────────────────────────
 
 export const listByResident = query({
   args: { leadId: v.id("leads") },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    const user = await staffWithSession(ctx);
+    if (!user || !(await residentFor(ctx, user, args.leadId))) return [];
     return ctx.db
       .query("medications")
       .withIndex("by_lead", (q) => q.eq("leadId", args.leadId))
@@ -63,7 +53,9 @@ export const addMedication = mutation({
     endDate: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await requireUser(ctx);
+    const user = await requireStaffWithSession(ctx);
+    await requireMedWriter(ctx, user);
+    await requireResident(ctx, user, args.leadId);
     const id = await ctx.db.insert("medications", { ...args, isActive: true });
     await queueCosign(ctx, user, { _id: id, leadId: args.leadId, name: args.name, dose: args.dose }, "added",
       `${args.name} ${args.dose}, ${args.route}, ${args.frequency}${args.timeWindows.length ? ` (${args.timeWindows.join(", ")})` : ""}`);
@@ -98,10 +90,12 @@ export const updateMedication = mutation({
     isActive: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const user = await requireUser(ctx);
+    const user = await requireStaffWithSession(ctx);
+    await requireMedWriter(ctx, user);
     const { id, ...fields } = args;
     const existing = await ctx.db.get(id);
     if (!existing) throw new ConvexError({ message: "Medication not found", code: "NOT_FOUND" });
+    await requireResident(ctx, user, existing.leadId);
     await ctx.db.patch(id, fields);
     const statusChange = fields.isActive !== undefined && fields.isActive !== existing.isActive;
     const clinical = describeMedChange(existing, fields);
@@ -124,9 +118,20 @@ export const updateMedication = mutation({
 export const deleteMedication = mutation({
   args: { id: v.id("medications") },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    const user = await requireStaffWithSession(ctx);
+    await requireMedWriter(ctx, user);
     const existing = await ctx.db.get(args.id);
     if (!existing) return;
+    await requireResident(ctx, user, existing.leadId);
+    // A charted order is part of the legal MAR: hard-deleting it would orphan its doses
+    const charted = await ctx.db
+      .query("med_administrations")
+      .withIndex("by_lead_and_date", (q) => q.eq("leadId", existing.leadId))
+      .filter((q) => q.eq(q.field("medicationId"), args.id))
+      .first();
+    if (charted) {
+      throw new ConvexError({ code: "BAD_REQUEST", message: "This medication has charted doses. Discontinue it instead of deleting it." });
+    }
     await ctx.db.delete(args.id);
     await logAction(ctx, {
       action: "medication.delete", resourceType: "medication", resourceId: args.id,
@@ -142,7 +147,8 @@ export const deleteMedication = mutation({
 export const getMedPassForDate = query({
   args: { leadId: v.id("leads"), date: v.string() },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    const user = await staffWithSession(ctx);
+    if (!user || !(await residentFor(ctx, user, args.leadId))) return [];
     const [meds, admins] = await Promise.all([
       ctx.db
         .query("medications")
@@ -215,12 +221,14 @@ export const getMedPassAllResidents = query({
     totalGiven: number;
     away: AwayInfo | null;
   }[]> => {
-    await requireUser(ctx);
+    const user = await staffWithSession(ctx);
+    if (!user) return [];
 
+    // Only residents in this person's community (corporate: all)
     const residents = await ctx.db
       .query("leads")
       .collect()
-      .then((l) => l.filter((r) => r.stage === "moved_in"));
+      .then((l) => l.filter((r) => r.stage === "moved_in" && inScope(user, r)));
 
     if (residents.length === 0) return [];
 
@@ -296,7 +304,10 @@ export const recordAdministration = mutation({
     notifyRn: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const user = await requireUser(ctx);
+    const user = await requireStaffWithSession(ctx);
+    await requireMedWriter(ctx, user);
+    await requireResident(ctx, user, args.leadId);
+    await requireMedOf(ctx, args.medicationId, args.leadId);
     // Old clients send no reason code; only enforce the eMAR rules when the Med Pass sends them
     const lead = await ctx.db.get(args.leadId);
     if (args.refusalReason !== undefined || lead?.medAssistanceLevel) {
@@ -387,7 +398,10 @@ export const undoAdministration = mutation({
     timeWindow: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    const user = await requireStaffWithSession(ctx);
+    await requireMedWriter(ctx, user);
+    await requireResident(ctx, user, args.leadId);
+    await requireMedOf(ctx, args.medicationId, args.leadId);
     const existing = await ctx.db
       .query("med_administrations")
       .withIndex("by_lead_and_date", (q) =>
@@ -419,11 +433,12 @@ export const undoAdministration = mutation({
 export const getDailyPassSummary = query({
   args: { date: v.string(), tzOffsetMinutes: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    const user = await staffWithSession(ctx);
+    if (!user) return { totalDue: 0, totalGiven: 0, overdue: 0, dueNow: 0, pending: 0 };
     const residents = await ctx.db
       .query("leads")
       .collect()
-      .then((l) => l.filter((r) => r.stage === "moved_in"));
+      .then((l) => l.filter((r) => r.stage === "moved_in" && inScope(user, r)));
 
     const leadIds = new Set(residents.map((r) => r._id));
     const tz = args.tzOffsetMinutes ?? 0;
@@ -452,7 +467,8 @@ export const getDailyPassSummary = query({
 export const getMedHistory = query({
   args: { leadId: v.id("leads"), days: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    const user = await staffWithSession(ctx);
+    if (!user || !(await residentFor(ctx, user, args.leadId))) return [];
     const days = args.days ?? 30;
     const from = new Date();
     from.setDate(from.getDate() - days);

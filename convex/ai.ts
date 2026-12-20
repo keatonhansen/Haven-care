@@ -19,7 +19,8 @@ export const transcribeAndExtract = action({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated");
 
-    const recording = await ctx.runQuery(internal.recordings.getById, { id: args.recordingId });
+    // Same resident access as opening the record: role, unlocked session, community or break-glass
+    const recording = await ctx.runQuery(internal.recordings.getForCaller, { id: args.recordingId });
     if (!recording) throw new Error("Recording not found");
 
     // 1. Fetch audio blob from storage

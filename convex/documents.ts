@@ -1,20 +1,9 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { ConvexError } from "convex/values";
-import type { QueryCtx, MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { logAction } from "./auditLog.ts";
-
-async function getUser(ctx: QueryCtx | MutationCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) return null;
-  return ctx.db
-    .query("users")
-    .withIndex("by_token", (q) =>
-      q.eq("tokenIdentifier", identity.tokenIdentifier),
-    )
-    .unique();
-}
+import { inScope, requireResident, requireStaffWithSession, residentFor, staffWithSession } from "./residentAccess.ts";
+import { redactLeadPhi } from "./securityLogic.ts";
 
 const statusValidator = v.union(
   v.literal("not_started"),
@@ -34,8 +23,8 @@ const PAYMENT_DOC_TYPES = new Set([
 export const listForLead = query({
   args: { leadId: v.id("leads") },
   handler: async (ctx, args) => {
-    const user = await getUser(ctx);
-    if (!user) return [];
+    const user = await staffWithSession(ctx);
+    if (!user || !(await residentFor(ctx, user, args.leadId))) return [];
     return ctx.db
       .query("documents")
       .withIndex("by_lead", (q) => q.eq("leadId", args.leadId))
@@ -53,9 +42,8 @@ export const upsert = mutation({
     fileName: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await getUser(ctx);
-    if (!user)
-      throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    const user = await requireStaffWithSession(ctx);
+    await requireResident(ctx, user, args.leadId);
 
     const existing = await ctx.db
       .query("documents")
@@ -158,9 +146,7 @@ export const upsert = mutation({
 export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    const user = await getUser(ctx);
-    if (!user)
-      throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    await requireStaffWithSession(ctx);
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -168,8 +154,8 @@ export const generateUploadUrl = mutation({
 export const getFileUrl = query({
   args: { storageId: v.id("_storage") },
   handler: async (ctx, args) => {
-    const user = await getUser(ctx);
-    if (!user) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    // Storage ids are random and only handed out with records the caller could already open
+    await requireStaffWithSession(ctx);
     return ctx.storage.getUrl(args.storageId);
   },
 });
@@ -178,10 +164,11 @@ export const getFileUrl = query({
 export const overviewAllLeads = query({
   args: {},
   handler: async (ctx) => {
-    const user = await getUser(ctx);
+    const user = await staffWithSession(ctx);
     if (!user) return [];
 
-    const leads = await ctx.db.query("leads").collect();
+    // Only this person's community (corporate: all), with DOB and diagnoses masked like every other list
+    const leads = (await ctx.db.query("leads").collect()).filter((l) => inScope(user, l)).map(redactLeadPhi);
     const results = await Promise.all(
       leads.map(async (lead) => {
         const docs = await ctx.db

@@ -99,6 +99,8 @@ export default function SessionGate() {
     };
   }, [active, sessionId, lock, heartbeat]);
 
+  // New sign-ins get no role until an administrator assigns one: show nothing of the app until then
+  if (me && !me.role) return <NoRoleScreen name={me.name} onSignOut={() => void signOut()} />;
   if (!isStaff) return null;
   if (!sessionId || !status || status.state === "ended" || status.state === "expired") {
     return <Cover><Spinner className="mx-auto" /></Cover>;
@@ -116,6 +118,25 @@ export default function SessionGate() {
 }
 
 /** Full-screen cover: nothing behind it is readable while the session isn't active. */
+function NoRoleScreen({ name, onSignOut }: { name?: string; onSignOut: () => void }) {
+  return (
+    <Cover label="Waiting for access">
+      <ShieldCheck className="size-10 mx-auto text-primary" aria-hidden />
+      <div className="space-y-2">
+        <h1 className="text-xl font-semibold">Your account is waiting for access</h1>
+        <p className="text-sm text-muted-foreground">
+          {name ? `${name}, you` : "You"} are signed in, but an administrator has not given you a role yet.
+          Ask your administrator to set your role on the Staff page. The app opens here as soon as they do.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Family member? <a href="/family-portal" className="underline underline-offset-2 text-foreground">Open the family portal</a>.
+        </p>
+      </div>
+      <Button onClick={onSignOut} className="h-11 w-full cursor-pointer"><LogOut className="size-4" />Sign out</Button>
+    </Cover>
+  );
+}
+
 function Cover({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={label ?? "Security check"} className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-xl px-4">

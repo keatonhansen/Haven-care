@@ -1,22 +1,11 @@
 import { mutation, query, internalQuery, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
-import { ConvexError } from "convex/values";
-import type { QueryCtx, MutationCtx } from "./_generated/server";
-
-async function getUser(ctx: QueryCtx | MutationCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) return null;
-  return ctx.db
-    .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
-    .unique();
-}
+import { requireResident, requireStaffWithSession, residentFor, staffWithSession } from "./residentAccess.ts";
 
 export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    const user = await getUser(ctx);
-    if (!user) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    await requireStaffWithSession(ctx);
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -30,8 +19,8 @@ export const create = mutation({
     durationSeconds: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const user = await getUser(ctx);
-    if (!user) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    const user = await requireStaffWithSession(ctx);
+    await requireResident(ctx, user, args.leadId);
     return ctx.db.insert("recordings", {
       ...args,
       createdBy: user._id,
@@ -42,8 +31,8 @@ export const create = mutation({
 export const listForLead = query({
   args: { leadId: v.id("leads") },
   handler: async (ctx, args) => {
-    const user = await getUser(ctx);
-    if (!user) return [];
+    const user = await staffWithSession(ctx);
+    if (!user || !(await residentFor(ctx, user, args.leadId))) return [];
     return ctx.db
       .query("recordings")
       .withIndex("by_lead", (q) => q.eq("leadId", args.leadId))
@@ -52,7 +41,19 @@ export const listForLead = query({
   },
 });
 
-// Internal query used by the AI action
+// The recording, only if the caller (identity passed through from the AI action) may open its resident
+export const getForCaller = internalQuery({
+  args: { id: v.id("recordings") },
+  handler: async (ctx, args) => {
+    const user = await staffWithSession(ctx);
+    if (!user) return null;
+    const rec = await ctx.db.get(args.id);
+    if (!rec || !(await residentFor(ctx, user, rec.leadId))) return null;
+    return rec;
+  },
+});
+
+// Internal query (no caller check): server-side use only
 export const getById = internalQuery({
   args: { id: v.id("recordings") },
   handler: async (ctx, args) => {
@@ -79,10 +80,10 @@ export const saveTranscript = internalMutation({
 export const remove = mutation({
   args: { id: v.id("recordings") },
   handler: async (ctx, args) => {
-    const user = await getUser(ctx);
-    if (!user) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    const user = await requireStaffWithSession(ctx);
     const rec = await ctx.db.get(args.id);
     if (!rec) return;
+    await requireResident(ctx, user, rec.leadId);
     await ctx.storage.delete(rec.storageId);
     await ctx.db.delete(args.id);
   },

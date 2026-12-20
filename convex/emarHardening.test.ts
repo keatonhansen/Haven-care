@@ -54,7 +54,11 @@ async function setup() {
   await nurse.mutation(api.users.updateCurrentUser, {});
   const { leadId, medId } = await t.run(async (ctx) => {
     const users = await ctx.db.query("users").collect();
-    for (const u of users) await ctx.db.patch(u._id, { role: u.name === "Tess Tech" ? "med_tech" : "nursing", locationId });
+    for (const u of users) {
+      await ctx.db.patch(u._id, { role: u.name === "Tess Tech" ? "med_tech" : "nursing", locationId });
+      // Security milestone: med and resident functions need an unlocked, MFA-verified session
+      { const now = Date.now(); await ctx.db.insert("staff_sessions", { userId: u._id, startedAt: now, lastActivityAt: now, mfaVerifiedAt: now }); }
+    }
     const leadId = await ctx.db.insert("leads", { firstName: "Margaret", lastName: "Smith", stage: "moved_in", locationId, createdBy: users[0]._id });
     const medId = await ctx.db.insert("medications", {
       leadId, name: "Lisinopril", dose: "5 mg", route: "oral", frequency: "daily", type: "scheduled", timeWindows: ["morning"], isActive: true,

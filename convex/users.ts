@@ -27,7 +27,7 @@ export const updateCurrentUser = mutation({
       tokenIdentifier: identity.tokenIdentifier,
       name: identity.name,
       email: identity.email,
-      role: "sales", // default role
+      // No role until an administrator assigns one: a new account sees no resident data (security milestone)
     });
     return userId;
   },

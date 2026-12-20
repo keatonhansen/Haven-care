@@ -13,7 +13,11 @@ async function setup() {
   await nurse.mutation(api.users.updateCurrentUser, {});
   const leadId = await t.run(async (ctx) => {
     const users = await ctx.db.query("users").collect();
-    for (const u of users) await ctx.db.patch(u._id, { role: u.name === "Tess Tech" ? "med_tech" : "nursing", locationId });
+    for (const u of users) {
+      await ctx.db.patch(u._id, { role: u.name === "Tess Tech" ? "med_tech" : "nursing", locationId });
+      // Security milestone: med and resident functions need an unlocked, MFA-verified session
+      { const now = Date.now(); await ctx.db.insert("staff_sessions", { userId: u._id, startedAt: now, lastActivityAt: now, mfaVerifiedAt: now }); }
+    }
     return ctx.db.insert("leads", { firstName: "Margaret", lastName: "Smith", stage: "moved_in", locationId, createdBy: users[0]._id });
   });
   return { t, tech, nurse, leadId, locationId };

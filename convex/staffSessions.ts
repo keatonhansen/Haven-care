@@ -68,6 +68,8 @@ export const start = mutation({
   args: { userAgent: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    // No role yet (new sign-ins, family accounts): no staff session, so no resident data
+    if (!user.role) return fail("FORBIDDEN", "An administrator has not assigned your role yet.");
     const now = Date.now();
     const sessionId = await ctx.db.insert("staff_sessions", {
       userId: user._id,
