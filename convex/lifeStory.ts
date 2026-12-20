@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { v } from "convex/values";
 import { mutation, query, publicMutation, publicQuery } from "./residentServer";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -42,7 +43,7 @@ async function familyEntry(ctx: QueryCtx | MutationCtx, leadId: Id<"leads">) {
   if (!identity) return null;
   const entries = await ctx.db.query("family_access").withIndex("by_lead", (q) => q.eq("leadId", leadId)).take(50);
   return entries.find(
-    (e) => e.active && (e.tokenIdentifier === identity.tokenIdentifier || (!!identity.email && e.inviteEmail === identity.email)),
+    (e) => e.active && (e.tokenIdentifier === stableToken(identity) || (!!identity.email && e.inviteEmail === identity.email)),
   ) ?? null;
 }
 

@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { logAction } from "./auditLog";
@@ -34,7 +35,7 @@ export const updateCurrentUser = mutation({
     const existing = await ctx.db
       .query("users")
       .withIndex("by_token", (q) =>
-        q.eq("tokenIdentifier", identity.tokenIdentifier),
+        q.eq("tokenIdentifier", stableToken(identity)),
       )
       .unique();
 
@@ -51,7 +52,7 @@ export const updateCurrentUser = mutation({
     }
 
     const userId = await ctx.db.insert("users", {
-      tokenIdentifier: identity.tokenIdentifier,
+      tokenIdentifier: stableToken(identity),
       name: identity.name,
       email: identity.email,
       // No role until an administrator assigns one: a new account sees no resident data (security
@@ -71,7 +72,7 @@ export const getCurrentUser = query({
     return await ctx.db
       .query("users")
       .withIndex("by_token", (q) =>
-        q.eq("tokenIdentifier", identity.tokenIdentifier),
+        q.eq("tokenIdentifier", stableToken(identity)),
       )
       .unique();
   },
@@ -85,7 +86,7 @@ export const setHomeLocation = mutation({
     if (!identity) throw new ConvexError({ message: "Please sign in", code: "UNAUTHENTICATED" });
     const user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
       .unique();
     if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
     if (user.role !== "corporate") {
@@ -131,7 +132,7 @@ export const updateRole = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
-    const caller = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier)).unique();
+    const caller = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity))).unique();
     if (!caller || (caller.role !== "admin" && caller.role !== "corporate")) throw new ConvexError({ message: "Forbidden", code: "FORBIDDEN" });
     // Corporate users have no single location, so clear any existing assignment
     const updates: { role: typeof args.role; locationId?: undefined } = { role: args.role };
@@ -155,7 +156,7 @@ export const updateStaffProfile = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
-    const caller = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier)).unique();
+    const caller = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity))).unique();
     if (!caller || caller.role !== "admin") throw new ConvexError({ message: "Forbidden", code: "FORBIDDEN" });
     const { userId, ...updates } = args;
     await ctx.db.patch(userId, updates);
@@ -170,7 +171,7 @@ export const setStaffActive = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
-    const caller = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier)).unique();
+    const caller = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity))).unique();
     if (!caller || caller.role !== "admin") throw new ConvexError({ message: "Forbidden", code: "FORBIDDEN" });
     await ctx.db.patch(args.userId, { isActive: args.isActive });
   },
@@ -197,7 +198,7 @@ export const updateSelfProfile = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
-    const user = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier)).unique();
+    const user = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity))).unique();
     if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
     await ctx.db.patch(user._id, args);
   },
@@ -216,7 +217,7 @@ export const updateStaffHR = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
-    const caller = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier)).unique();
+    const caller = await ctx.db.query("users").withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity))).unique();
     if (!caller || caller.role !== "admin") throw new ConvexError({ message: "Forbidden", code: "FORBIDDEN" });
     const { userId, ...updates } = args;
     await ctx.db.patch(userId, updates);

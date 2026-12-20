@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { v } from "convex/values";
 import { internalQuery } from "./_generated/server";
 import { query, mutation } from "./residentServer";
@@ -14,7 +15,7 @@ async function requireClinicalUser(ctx: QueryCtx | MutationCtx) {
 
   const user = await ctx.db
     .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .unique();
   if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
 

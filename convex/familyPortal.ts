@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { v, ConvexError } from "convex/values";
 import { query, mutation } from "./_generated/server";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
@@ -10,7 +11,7 @@ async function requireStaffUser(ctx: QueryCtx | MutationCtx) {
   if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
   const user = await ctx.db
     .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .unique();
   if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
   return user;
@@ -31,7 +32,7 @@ export async function getFamilyAccess(ctx: QueryCtx | MutationCtx, leadId: Id<"l
   // member linked to one resident must not read another's records.
   const byToken = await ctx.db
     .query("family_access")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .filter((q) => q.eq(q.field("leadId"), leadId))
     .first();
   if (byToken) return byToken;
@@ -140,7 +141,7 @@ export const linkFamilyAccount = mutation({
     for (const entry of entries) {
       if (!entry.tokenIdentifier) {
         await ctx.db.patch(entry._id, {
-          tokenIdentifier: identity.tokenIdentifier,
+          tokenIdentifier: stableToken(identity),
           lastAccessAt: new Date().toISOString(),
         });
       }
@@ -158,7 +159,7 @@ export const myResidents = query({
     // Find all access entries for this identity
     const byToken = await ctx.db
       .query("family_access")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
       .collect();
 
     const byEmail = identity.email
@@ -242,7 +243,7 @@ export const familyUpcomingRides = query({
       .withIndex("by_lead", (q) => q.eq("leadId", args.leadId))
       .collect();
     const hasAccess = entries.some(
-      (e) => e.active && (e.tokenIdentifier === identity.tokenIdentifier || (!!identity.email && e.inviteEmail === identity.email)),
+      (e) => e.active && (e.tokenIdentifier === stableToken(identity) || (!!identity.email && e.inviteEmail === identity.email)),
     );
     if (!hasAccess) return [];
     const now = new Date().toISOString();

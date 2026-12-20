@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 /**
  * Staff Compliance backend — Utah Assisted Living R432-270
  *
@@ -60,7 +61,7 @@ async function requireUser(ctx: QueryCtx | MutationCtx) {
   if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
   const user = await ctx.db
     .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .unique();
   if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
   return user;

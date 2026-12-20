@@ -1,5 +1,6 @@
 "use node";
 
+import { stableToken } from "./authIdentity";
 import OpenAI from "openai";
 import { v } from "convex/values";
 import { action } from "./residentServer";
@@ -167,7 +168,7 @@ Provide 3–5 care plan recommendations:`,
       includedAssessments: assessments.length > 0,
       includedIncidents: incidents.length > 0,
       includedActivities: activities.length > 0,
-      generatedByToken: identity.tokenIdentifier,
+      generatedByToken: stableToken(identity),
     });
 
     return {

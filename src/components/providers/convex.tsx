@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useAuth as useClerkAuth } from "@clerk/react";
+import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient, useConvexAuth, useMutation } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { api } from "@/convex/_generated/api.js";
+import { AUTH_MODE } from "@/lib/auth-mode.ts";
 
 const convexUrl = import.meta.env.VITE_CONVEX_URL ?? "http://localhost:3000";
 const convex = new ConvexReactClient(convexUrl);
@@ -27,6 +29,14 @@ function SyncCurrentUser() {
 }
 
 export function ConvexProvider({ children }: { children: React.ReactNode }) {
+  if (AUTH_MODE === "convex") {
+    return (
+      <ConvexAuthProvider client={convex}>
+        <SyncCurrentUser />
+        {children}
+      </ConvexAuthProvider>
+    );
+  }
   return (
     <ConvexProviderWithClerk client={convex} useAuth={useClerkAuth}>
       <SyncCurrentUser />

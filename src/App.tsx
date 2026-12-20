@@ -6,6 +6,7 @@ import { useServiceWorker } from "@/hooks/use-service-worker.ts";
 import { usePreloadPages } from "@/hooks/use-preload-pages.ts";
 import { DefaultProviders } from "./components/providers/default.tsx";
 import AuthCallback from "./pages/auth/Callback.tsx";
+import SignInPage from "./pages/auth/SignIn.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import AppLayout from "./pages/layout.tsx";
 // Pages that work without internet; preloaded so they open offline
@@ -128,6 +129,7 @@ export default function App() {
         <Suspense fallback={<PageLoading />}>
           <Routes>
           <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/sign/:token" element={<SignPage />} />
           <Route path="/physician/:token" element={<PhysicianPortalPage />} />
           <Route path="/family-portal" element={<FamilyPortalPage />} />

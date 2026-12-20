@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { query, mutation } from "./residentServer";
 import { v, ConvexError } from "convex/values";
@@ -14,7 +15,7 @@ async function getUser(ctx: QueryCtx | MutationCtx) {
   if (!identity) return null;
   return ctx.db
     .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .unique();
 }
 

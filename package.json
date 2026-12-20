@@ -13,7 +13,9 @@
     "prettier-check": "prettier --check ."
   },
   "dependencies": {
+    "@auth/core": "^0.37.4",
     "@clerk/react": "^6.22.3",
+    "@convex-dev/auth": "^0.0.100",
     "@hookform/resolvers": "^5.4.0",
     "@tanstack/ai": "1.2.0",
     "@tanstack/ai-client": "1.1.0",

@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { opsQuery as query } from "./residentServer";
 import { v } from "convex/values";
 import type { QueryCtx } from "./_generated/server";
@@ -14,7 +15,7 @@ async function getUser(ctx: QueryCtx) {
   return ctx.db
     .query("users")
     .withIndex("by_token", (q) =>
-      q.eq("tokenIdentifier", identity.tokenIdentifier),
+      q.eq("tokenIdentifier", stableToken(identity)),
     )
     .unique();
 }

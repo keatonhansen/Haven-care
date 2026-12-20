@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { v, ConvexError } from "convex/values";
 import { internalQuery, internalMutation } from "./_generated/server";
 import { query, publicQuery } from "./residentServer";
@@ -25,7 +26,7 @@ export async function familyBillingAccess(ctx: QueryCtx | MutationCtx, leadId: I
       (e) =>
         e.active &&
         e.billingAccess === true &&
-        (e.tokenIdentifier === identity.tokenIdentifier || (!!identity.email && e.inviteEmail === identity.email)),
+        (e.tokenIdentifier === stableToken(identity) || (!!identity.email && e.inviteEmail === identity.email)),
     ) ?? null
   );
 }

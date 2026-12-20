@@ -24,6 +24,8 @@ import type * as assistant from "../assistant.js";
 import type * as assistantData from "../assistantData.js";
 import type * as assistantLogic from "../assistantLogic.js";
 import type * as auditLog from "../auditLog.js";
+import type * as auth from "../auth.js";
+import type * as authIdentity from "../authIdentity.js";
 import type * as autoLock from "../autoLock.js";
 import type * as autoLockLogic from "../autoLockLogic.js";
 import type * as availabilityLogic from "../availabilityLogic.js";
@@ -345,6 +347,8 @@ declare const fullApi: ApiFromModules<{
   assistantData: typeof assistantData;
   assistantLogic: typeof assistantLogic;
   auditLog: typeof auditLog;
+  auth: typeof auth;
+  authIdentity: typeof authIdentity;
   autoLock: typeof autoLock;
   autoLockLogic: typeof autoLockLogic;
   availabilityLogic: typeof availabilityLogic;

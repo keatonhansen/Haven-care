@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { v, ConvexError } from "convex/values";
 import { query, mutation, publicMutation, publicQuery } from "./residentServer";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
@@ -12,7 +13,7 @@ async function requireStaff(ctx: QueryCtx | MutationCtx) {
   if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
   const user = await ctx.db
     .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .unique();
   if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
   return user;
@@ -28,7 +29,7 @@ async function getFamilyAccessForLead(
   // Try tokenIdentifier first
   const byToken = await ctx.db
     .query("family_access")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .filter((q) => q.eq(q.field("leadId"), leadId))
     .first();
   if (byToken) return byToken;
@@ -277,7 +278,7 @@ export const staffUnreadCount = query({
     if (!identity) return 0;
     const user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
       .unique();
     if (!user) return 0;
 

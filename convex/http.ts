@@ -6,8 +6,11 @@ import {
   MAX_INTAKE_BYTES, attachmentProblem, detectSource, paperworkAttachments, parsePostmarkInbound, safeFileName,
 } from "./scanIntakeLogic.ts";
 import { support } from "./agent";
+import { auth } from "./auth";
 
 const http = httpRouter();
+// Convex Auth's sign-in endpoints (used when the app is built with VITE_AUTH_PROVIDER=convex)
+auth.addHttpRoutes(http);
 // POST /hercules/agents/events: Hercules tells the backend when each agent run ends
 support.registerRoutes(http);
 

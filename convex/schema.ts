@@ -1,4 +1,5 @@
 import { defineSchema, defineTable } from "convex/server";
+import { authTables } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { extractionValidator } from "./chartImportLogic";
 import { chargeCategoryValidator, rateGroupValidator, suggestionSourceValidator } from "./chargeLogic";
@@ -92,6 +93,14 @@ export const LEAD_SOURCES = [
 ] as const;
 
 export default defineSchema({
+  // Convex Auth's own tables (sessions, accounts, codes). Its users table is Haven's users table.
+  authSessions: authTables.authSessions,
+  authAccounts: authTables.authAccounts,
+  authRefreshTokens: authTables.authRefreshTokens,
+  authVerificationCodes: authTables.authVerificationCodes,
+  authVerifiers: authTables.authVerifiers,
+  authRateLimits: authTables.authRateLimits,
+
   // Push notification identity mapping (device secret -> user's visitorId)
   pushIdentities: defineTable({
     secret: v.string(),
@@ -144,8 +153,15 @@ export default defineSchema({
     emergencyContactRelationship: v.optional(v.string()),
     certifications: v.optional(v.string()),   // comma-separated list
     bio: v.optional(v.string()),              // short bio / about
+    // Written by Convex Auth when that sign-in is used
+    image: v.optional(v.string()),
+    emailVerificationTime: v.optional(v.number()),
+    phoneVerificationTime: v.optional(v.number()),
+    isAnonymous: v.optional(v.boolean()),
   }).index("by_token", ["tokenIdentifier"])
-    .index("by_location", ["locationId"]),
+    .index("by_location", ["locationId"])
+    .index("email", ["email"])
+    .index("phone", ["phone"]),
 
   // Questions and tour requests sent through the public website form
   web_inquiries: defineTable({

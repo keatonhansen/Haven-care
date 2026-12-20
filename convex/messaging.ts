@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { opsQuery as query, opsMutation as mutation } from "./residentServer";
 import { v, ConvexError } from "convex/values";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
@@ -13,7 +14,7 @@ async function requireUser(ctx: QueryCtx | MutationCtx) {
   if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
   const user = await ctx.db
     .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .unique();
   if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
   return user;

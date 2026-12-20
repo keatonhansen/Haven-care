@@ -1,3 +1,4 @@
+import { stableToken } from "./authIdentity";
 import { v } from "convex/values";
 import { query, mutation, internalMutation } from "./_generated/server";
 import { ConvexError } from "convex/values";
@@ -55,7 +56,7 @@ export async function logAction(
   if (identity) {
     const user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
       .unique();
     if (user) {
       userId = user._id;
@@ -88,7 +89,7 @@ async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
   const user = await ctx.db
     .query("users")
-    .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
     .unique();
   if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
   if (user.role !== "admin" && user.role !== "corporate") {
@@ -208,7 +209,7 @@ export const listForLead = query({
     if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
     const user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
       .unique();
     const lead = await ctx.db.get("leads", args.leadId);
     // Only people who can open this resident's full record (or break-glass into it) see its history
@@ -249,7 +250,7 @@ export const logRecordAccess = mutation({
     if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
     const user = await ctx.db
       .query("users")
-      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .withIndex("by_token", (q) => q.eq("tokenIdentifier", stableToken(identity)))
       .unique();
     if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
     const session = await requireActiveSession(ctx, user, args.sessionId);
