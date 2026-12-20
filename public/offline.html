@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline - The Abbington</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        background: #f8f8f5;
+        color: #1f2937;
+      }
+      @media (prefers-color-scheme: dark) {
+        body { background: #10151f; color: #e5e7eb; }
+        p { color: #9ca3af !important; }
+      }
+      .container { text-align: center; padding: 2rem; max-width: 360px; }
+      h1 { font-family: Georgia, serif; font-size: 1.6rem; margin: 0 0 0.5rem; }
+      p { color: #6b7280; line-height: 1.5; }
+      button {
+        margin-top: 1rem;
+        background: #1f3a68;
+        color: #fff;
+        border: 0;
+        border-radius: 10px;
+        padding: 0.9rem 1.6rem;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>You're offline</h1>
+      <p>The Abbington needs wifi or cell data the first time it opens on this device. Reconnect and try again.</p>
+      <button onclick="window.location.reload()">Try again</button>
+    </div>
+  </body>
+</html>
