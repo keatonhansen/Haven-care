@@ -182,6 +182,7 @@ export default defineSchema({
     createdBy: v.id("users"),
     createdAt: v.number(),
     stoppedBy: v.optional(v.id("users")),
+    stoppedAt: v.optional(v.number()),
     allergyOverrideReason: v.optional(v.string()),
   }).index("by_resident", ["residentId"]),
 

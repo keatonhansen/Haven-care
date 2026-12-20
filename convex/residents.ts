@@ -173,15 +173,33 @@ function describe(field: string, value: unknown) {
   return JSON.stringify(value ?? null);
 }
 
+/**
+ * Edit a resident. The form never holds the masked fields unless the user revealed them,
+ * so dateOfBirth, diagnoses and ssn are optional here: left out means "keep as is"
+ * (ssn "" clears it).
+ */
 export const update = mutation({
-  args: { sessionId: v.id("staffSessions"), residentId: v.id("residents"), data: v.object(vResidentFields) },
+  args: {
+    sessionId: v.id("staffSessions"),
+    residentId: v.id("residents"),
+    data: v.object({
+      ...vResidentFields,
+      dateOfBirth: v.optional(v.string()),
+      diagnoses: v.optional(v.array(v.string())),
+    }),
+  },
   handler: async (ctx, { sessionId, residentId, data }) => {
     const { user, session } = await requireSession(ctx, sessionId);
     const resident = await ctx.db.get(residentId);
     if (!resident) fail("NOT_FOUND", "Resident not found.");
     if (!sameCommunity(user, resident)) fail("FORBIDDEN", "That resident is in another community.");
     await requireCap(ctx, user, "resident.edit");
-    const c = clean(data);
+    const c = clean({
+      ...data,
+      dateOfBirth: data.dateOfBirth ?? resident.dateOfBirth,
+      diagnoses: data.diagnoses ?? resident.diagnoses,
+      ssn: data.ssn === undefined ? resident.ssn : data.ssn,
+    });
     const changes: string[] = [];
     for (const k of Object.keys(vResidentFields) as (keyof ResidentInput)[]) {
       const before = (resident as Doc<"residents">)[k as keyof Doc<"residents">];

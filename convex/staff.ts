@@ -39,15 +39,18 @@ export const myCapabilities = query({
 });
 
 export const createInvite = mutation({
-  args: { sessionId: v.id("staffSessions"), name: v.string(), role: vRole, title: v.optional(v.string()) },
-  handler: async (ctx, { sessionId, name, role, title }) => {
+  args: { sessionId: v.id("staffSessions"), name: v.string(), role: vRole, title: v.optional(v.string()), communityId: v.optional(v.id("communities")) },
+  handler: async (ctx, { sessionId, name, role, title, communityId }) => {
     const { user, session } = await requireSession(ctx, sessionId);
     await requireCap(ctx, user, "staff.manage");
     if (role === "corporate" && user.role !== "corporate") fail("FORBIDDEN", "Only corporate can invite corporate users.");
     if (!name.trim()) fail("INVALID", "Name is required.");
+    const community = user.role === "corporate" ? communityId : user.communityId;
+    if (role !== "corporate" && !community) fail("INVALID", "Pick a community for this person.");
     const code = randomHex(6).toUpperCase();
     await ctx.db.insert("staffInvites", {
-      codeHash: await sha256Hex(code), name: name.trim(), role, title, communityId: user.communityId,
+      codeHash: await sha256Hex(code), name: name.trim(), role, title: title?.trim() || undefined,
+      communityId: role === "corporate" ? undefined : community,
       createdBy: user._id, expiresAt: Date.now() + 7 * 24 * 3600 * 1000,
     });
     await writeAudit(ctx, { user, action: "staff_invite", session, detail: `${name} as ${role}` });
@@ -121,5 +124,14 @@ export const markNotificationRead = mutation({
     const n = await ctx.db.get(id);
     if (!n || n.userId !== user._id) fail("NOT_FOUND", "Not found.");
     await ctx.db.patch(id, { readAt: Date.now() });
+  },
+});
+
+export const communities = query({
+  args: { sessionId: v.id("staffSessions") },
+  handler: async (ctx, { sessionId }) => {
+    const { user } = await requireSession(ctx, sessionId, { allow: ["active", "locked"] });
+    const all = await ctx.db.query("communities").collect();
+    return all.filter((c) => user.role === "corporate" || c._id === user.communityId).map((c) => ({ _id: c._id, name: c.name }));
   },
 });
