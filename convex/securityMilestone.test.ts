@@ -293,9 +293,18 @@ describe("auto-lock and PIN unlock", () => {
     await nurse.identity.mutation(api.staffSessions.end, { sessionId: nurse.sessionId!, reason: "sign_out" });
     expect(await nurse.identity.query(api.leads.get, { id: leadId, sessionId: nurse.sessionId! })).toBeNull();
   });
+  it("a locked screen can't set a new PIN to unlock itself", async () => {
+    const t = convexTest(schema, modules);
+    const { home } = await world(t);
+    const nurse = await staff(t, "nurse", "nursing", home);
+    await nurse.identity.mutation(api.security.setPin, { pin: "4821", sessionId: nurse.sessionId });
+    await nurse.identity.mutation(api.staffSessions.lock, { sessionId: nurse.sessionId! });
+    await expect(nurse.identity.mutation(api.security.setPin, { pin: "1111", sessionId: nurse.sessionId })).rejects.toThrow(/Unlock/);
+    await expect(nurse.identity.mutation(api.security.removePin, { sessionId: nurse.sessionId })).rejects.toThrow(/Unlock/);
+    const res = await nurse.identity.mutation(api.staffSessions.unlockWithPin, { sessionId: nurse.sessionId!, pin: "1111" });
+    expect(res.ok).toBe(false);
+  });
 });
-
-// ---------------------------------------------------------------- access logging
 
 describe("logging views, prints and exports", () => {
   it("records who, which resident, when and from which device", async () => {

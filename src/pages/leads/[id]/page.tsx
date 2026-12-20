@@ -1,3 +1,5 @@
+import { useStaffSession } from "@/lib/staff-session.ts";
+import { useLogRecordView, useRecordAccessLog } from "@/hooks/use-record-access-log.ts";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "convex/react";
 import { ArrowLeft, FileDown, UserX, XCircle } from "lucide-react";
@@ -41,6 +43,7 @@ function NotFoundState() {
 }
 
 function ResidentProfile({ lead }: { lead: Doc<"leads"> }) {
+  const logAccess = useRecordAccessLog();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { isOn } = useFeatures();
@@ -109,7 +112,10 @@ function ResidentProfile({ lead }: { lead: Doc<"leads"> }) {
             variant="ghost"
             size="sm"
             className="cursor-pointer"
-            onClick={() => generateMoveInPacket({ lead, docs: docs ?? [], signRequests: signRequests ?? [] })}
+            onClick={() => {
+              logAccess({ kind: "export", leadId: lead._id, what: "Move-in packet (PDF)" });
+              void generateMoveInPacket({ lead, docs: docs ?? [], signRequests: signRequests ?? [] });
+            }}
             title="Download move-in packet PDF"
             aria-label="Download move-in packet PDF"
           >
@@ -155,7 +161,10 @@ function ResidentProfile({ lead }: { lead: Doc<"leads"> }) {
 /** One resident's record. Reached at /residents/:id and the original /leads/:id. */
 export default function LeadDetail() {
   const { id } = useParams<{ id: string }>();
-  const lead = useQuery(api.leads.get, id ? { id } : "skip");
+  const sessionId = useStaffSession();
+  // No session yet (sign-in still finishing): wait rather than ask, so the server never sees an unverified read
+  const lead = useQuery(api.leads.get, id && sessionId ? { id, sessionId } : "skip");
+  useLogRecordView(lead?._id);
   const access = useQuery(api.security.recordAccess, id ? { id } : "skip");
 
   if (lead === undefined || access === undefined) {

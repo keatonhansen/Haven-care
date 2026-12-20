@@ -1,3 +1,4 @@
+import { useRecordAccessLog } from "@/hooks/use-record-access-log.ts";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api.js";
 import { useState } from "react";
@@ -45,6 +46,7 @@ function BulkEcpInner() {
   const allData = useQuery(api.ecp.getAllEcpData, {});
   const logExport = useMutation(api.ecp.logExport);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const logAccess = useRecordAccessLog();
 
   if (allData === undefined) {
     return (
@@ -87,6 +89,7 @@ function BulkEcpInner() {
       a.click();
       URL.revokeObjectURL(url);
       await Promise.all(selectedRows.map((r) => logExport({ leadId: r._id as Id<"leads">, format: "json", notes: "Bulk export" })));
+      logAccess({ kind: "export", what: "ECP bulk (JSON)", residentCount: selectedRows.length });
       toast.success(`Exported ${selectedRows.length} resident(s) as JSON`);
     } catch {
       toast.error("Export failed");
@@ -109,6 +112,7 @@ function BulkEcpInner() {
       a.click();
       URL.revokeObjectURL(url);
       await Promise.all(selectedRows.map((r) => logExport({ leadId: r._id as Id<"leads">, format: "csv", notes: "Bulk export" })));
+      logAccess({ kind: "export", what: "ECP bulk (CSV)", residentCount: selectedRows.length });
       toast.success(`Exported ${selectedRows.length} resident(s) as CSV`);
     } catch {
       toast.error("Export failed");

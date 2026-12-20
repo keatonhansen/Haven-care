@@ -126,10 +126,10 @@ export function resetProblem(actor: Doc<"users">, target: Doc<"users">): string 
 
 /** Lost phone: remove someone else's authenticator and sign them out everywhere. */
 export const resetForUser = mutation({
-  args: { targetUserId: v.id("users") },
+  args: { targetUserId: v.id("users"), sessionId: v.optional(v.id("staff_sessions")) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
-    await requireActiveSession(ctx, user);
+    await requireActiveSession(ctx, user, args.sessionId);
     const target = await ctx.db.get("users", args.targetUserId);
     if (!target) return fail("NOT_FOUND", "Staff member not found");
     const problem = resetProblem(user, target);

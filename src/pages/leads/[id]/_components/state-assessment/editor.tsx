@@ -1,3 +1,4 @@
+import { useRecordAccessLog } from "@/hooks/use-record-access-log.ts";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
@@ -110,6 +111,7 @@ function SignPanel({ draft, setDraft, missing, canSign, defaultName, busy, onSig
 function Editor({ initial, canEdit, canSign, signerName, onClose }: {
   initial: FullAssessment; canEdit: boolean; canSign: boolean; signerName: string; onClose: () => void;
 }) {
+  const logAccess = useRecordAccessLog();
   const save = useMutation(api.stateAssessments.saveDraft);
   const sign = useMutation(api.stateAssessments.sign);
   const remove = useMutation(api.stateAssessments.removeDraft);
@@ -186,7 +188,7 @@ function Editor({ initial, canEdit, canSign, signerName, onClose }: {
             <Trash2 className="w-4 h-4" />Delete draft
           </Button>
         )}
-        <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => runPdf(() => printStateAssessment({ ...initial, ...draft, missing }))}>
+        <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => { logAccess({ kind: "print", leadId: initial.leadId, what: "State assessment (PDF)" }); void runPdf(() => printStateAssessment({ ...initial, ...draft, missing })); }}>
           <FileDown className="w-4 h-4" />Print
         </Button>
         <div className="flex-1" />

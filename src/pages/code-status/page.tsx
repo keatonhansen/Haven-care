@@ -1,3 +1,4 @@
+import { useLogRosterPrint } from "@/hooks/use-record-access-log.ts";
 import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -34,6 +35,7 @@ export default function CodeStatusPage() {
   const [picked, setPicked] = useState<Id<"locations"> | null>(null);
   const today = localToday();
   const data = useQuery(api.codeStatus.board, { locationId: picked ?? homeId, today });
+  useLogRosterPrint("Code status roster", data?.rows.length);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
 

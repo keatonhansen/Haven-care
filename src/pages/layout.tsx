@@ -22,7 +22,7 @@ import GlobalSearch from "@/components/global-search/global-search.tsx";
 import HomeCommunitySwitcher from "@/components/home-community-switcher.tsx";
 import FeatureOff from "@/components/feature-off.tsx";
 import { useFeatures } from "@/hooks/use-features.ts";
-import AutoLock from "@/components/auto-lock/auto-lock.tsx";
+import SessionGate from "@/components/security/session-gate.tsx";
 import SharedDeviceToggle from "@/components/auto-lock/shared-device-toggle.tsx";
 import ShiftStatusBar from "@/components/shift-status-bar.tsx";
 import MobileBottomNav from "@/components/mobile-bottom-nav.tsx";
@@ -317,7 +317,7 @@ export default function AppLayout() {
         <Suspense fallback={null}>
           {!onAssistant && <SupportChatbot />}
         </Suspense>
-        <AutoLock />
+        <SessionGate />
         </QuickAssignCtx.Provider>
       </StaffAuthGate>
     </>);

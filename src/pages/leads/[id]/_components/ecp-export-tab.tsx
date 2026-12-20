@@ -1,3 +1,4 @@
+import { useRecordAccessLog } from "@/hooks/use-record-access-log.ts";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api.js";
 import type { Id } from "@/convex/_generated/dataModel.d.ts";
@@ -67,6 +68,7 @@ export default function EcpExportTab({ leadId }: Props) {
   const ecpData = useQuery(api.ecp.getEcpData, { leadId });
   const history = useQuery(api.ecp.getExportHistory, { leadId });
   const logExport = useMutation(api.ecp.logExport);
+  const logAccess = useRecordAccessLog();
 
   if (ecpData === undefined || history === undefined) {
     return (
@@ -106,6 +108,7 @@ export default function EcpExportTab({ leadId }: Props) {
       a.click();
       URL.revokeObjectURL(url);
       await logExport({ leadId, format: "json" });
+      logAccess({ kind: "export", leadId, what: "ECP (JSON)" });
       toast.success("JSON exported and logged");
     } catch {
       toast.error("Export failed");
@@ -135,6 +138,7 @@ export default function EcpExportTab({ leadId }: Props) {
       a.click();
       URL.revokeObjectURL(url);
       await logExport({ leadId, format: "csv" });
+      logAccess({ kind: "export", leadId, what: "ECP (CSV)" });
       toast.success("CSV exported and logged");
     } catch {
       toast.error("Export failed");
@@ -145,6 +149,7 @@ export default function EcpExportTab({ leadId }: Props) {
     try {
       await navigator.clipboard.writeText(JSON.stringify(ecpData, null, 2));
       await logExport({ leadId, format: "json", notes: "Copied to clipboard" });
+      logAccess({ kind: "export", leadId, what: "ECP (copied to clipboard)" });
       toast.success("Copied to clipboard");
     } catch {
       toast.error("Copy failed");

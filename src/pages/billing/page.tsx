@@ -1,3 +1,4 @@
+import { useRecordAccessLog } from "@/hooks/use-record-access-log.ts";
 import { useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api.js";
@@ -53,6 +54,7 @@ function BillingInner() {
   // Same subscription the To review tab uses, so the badge costs nothing extra
   const pending = useQuery(api.chargeSuggestions.listPending, { locationId });
   const pendingCount = pending ? pending.rows.length + (pending.hasMore ? 1 : 0) : 0;
+  const logAccess = useRecordAccessLog();
 
   if (invoices === undefined || allInvoices === undefined) {
     return (
@@ -78,6 +80,7 @@ function BillingInner() {
 
   const handleCsvExport = () => {
     try {
+      logAccess({ kind: "export", what: "Billing invoices (CSV)", residentCount: new Set(invoices.map((i) => i.residentName)).size });
       const headers = "Invoice #,Resident,Unit,Period,Total,Status,Due Date,Paid Date";
       const rows = invoices.map((inv) =>
         [

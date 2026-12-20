@@ -1,3 +1,4 @@
+import { useRecordAccessLog } from "@/hooks/use-record-access-log.ts";
 import { useState } from "react";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
@@ -70,6 +71,7 @@ function ItemCard({ item, prior, changed, locked, onChange, onRemove }: {
 export default function PlanEditor({ plan, previous, residentName, canPlan, defaultName, onClose }: {
   plan: Doc<"service_plans">; previous: PlanItem[] | null; residentName: string; canPlan: boolean; defaultName: string; onClose: () => void;
 }) {
+  const logAccess = useRecordAccessLog();
   const save = useMutation(api.servicePlans.savePlan);
   const sign = useMutation(api.servicePlans.signPlan);
   const remove = useMutation(api.servicePlans.removePlanDraft);
@@ -162,7 +164,7 @@ export default function PlanEditor({ plan, previous, residentName, canPlan, defa
               <Trash2 className="w-4 h-4" />Delete draft
             </Button>
           )}
-          <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => runPdf(() => printServicePlan({ ...plan, planDate, items }, residentName))}>
+          <Button variant="ghost" size="sm" className="cursor-pointer" onClick={() => { logAccess({ kind: "print", leadId: plan.leadId, what: "Service plan (PDF)" }); void runPdf(() => printServicePlan({ ...plan, planDate, items }, residentName)); }}>
             <FileDown className="w-4 h-4" />Print
           </Button>
           <div className="flex-1" />

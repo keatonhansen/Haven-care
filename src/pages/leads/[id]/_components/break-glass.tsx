@@ -1,3 +1,4 @@
+import { useStaffSession } from "@/lib/staff-session.ts";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "convex/react";
@@ -19,6 +20,7 @@ import { StatusBanner } from "@/components/status-badge.tsx";
 export function BreakGlassGate({ leadId }: { leadId: string }) {
   const navigate = useNavigate();
   const breakGlass = useMutation(api.security.breakGlass);
+  const sessionId = useStaffSession();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -28,7 +30,7 @@ export function BreakGlassGate({ leadId }: { leadId: string }) {
     if (problem) return void toast.error(problem);
     setSaving(true);
     try {
-      await breakGlass({ leadId, reason });
+      await breakGlass({ leadId, reason, sessionId: sessionId ?? undefined });
       toast.success("Emergency access granted. The Executive Director has been notified.");
       setOpen(false);
     } catch (e) {

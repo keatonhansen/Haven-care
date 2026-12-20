@@ -46,9 +46,11 @@ export const pinStatus = query({
 
 /** Sets or replaces the person's own 4-digit PIN. Clears any lockout. */
 export const setPin = mutation({
-  args: { pin: v.string() },
+  // Needs an unlocked, MFA-verified session: otherwise anyone at a locked screen could set a new PIN and unlock with it
+  args: { pin: v.string(), sessionId: v.optional(v.id("staff_sessions")) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    await requireActiveSession(ctx, user, args.sessionId);
     const problem = pinProblem(args.pin);
     if (problem) fail("BAD_REQUEST", problem);
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
@@ -65,9 +67,10 @@ export const setPin = mutation({
 });
 
 export const removePin = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { sessionId: v.optional(v.id("staff_sessions")) },
+  handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    await requireActiveSession(ctx, user, args.sessionId);
     const existing = await pinRow(ctx, user._id);
     if (existing) await ctx.db.delete("staff_pins", existing._id);
     return null;
@@ -120,13 +123,13 @@ const canEditIdentifiers = (user: Doc<"users">) =>
 
 /** Returns one masked value and records who looked, at what, and when (PHI_VIEW). */
 export const revealField = mutation({
-  args: { leadId: v.id("leads"), field: phiField },
+  args: { leadId: v.id("leads"), field: phiField, sessionId: v.optional(v.id("staff_sessions")) },
   handler: async (ctx, args): Promise<string | null> => {
     const user = await requireUser(ctx);
     const lead = await ctx.db.get("leads", args.leadId);
     if (!lead) return fail("NOT_FOUND", "Resident not found");
     if (!(await canOpenFullRecord(ctx, user, lead))) return fail("FORBIDDEN", "You don't have access to this resident's record");
-    const session = await requireActiveSession(ctx, user);
+    const session = await requireActiveSession(ctx, user, args.sessionId);
 
     let value: string | null = null;
     if (args.field === "ssn") {
@@ -194,7 +197,7 @@ export const recordAccess = query({
 
 /** Opens a record in an emergency. Requires a reason, logs a high-priority event and alerts the Executive Director. */
 export const breakGlass = mutation({
-  args: { leadId: v.string(), reason: v.string() },
+  args: { leadId: v.string(), reason: v.string(), sessionId: v.optional(v.id("staff_sessions")) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     if (!user.role) return fail("FORBIDDEN", "Only staff can request emergency access");
@@ -205,7 +208,7 @@ export const breakGlass = mutation({
     if (problem) return fail("BAD_REQUEST", problem);
     if (normallyCanOpen(user, lead) && seesFullRecord(user)) return fail("BAD_REQUEST", "You already have access to this record");
     if (await activeBreakGlass(ctx, user._id, lead._id)) return fail("CONFLICT", "You already have emergency access to this record");
-    const session = await requireActiveSession(ctx, user);
+    const session = await requireActiveSession(ctx, user, args.sessionId);
 
     const reason = args.reason.trim();
     const now = Date.now();

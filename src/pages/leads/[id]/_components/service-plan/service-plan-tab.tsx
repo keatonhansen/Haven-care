@@ -1,3 +1,4 @@
+import { useRecordAccessLog } from "@/hooks/use-record-access-log.ts";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
@@ -170,6 +171,7 @@ function ChangeItem({ c, canLog, canRnSign, onNotify, onSign }: {
 }
 
 function ChangeLogCard({ data, leadId, myName, myPosition }: { data: Data; leadId: Id<"leads">; myName: string; myPosition: string }) {
+  const logAccess = useRecordAccessLog();
   const [logging, setLogging] = useState(false);
   const [notify, setNotify] = useState<ChangeRow | null>(null);
   const [signing, setSigning] = useState<Id<"significant_changes"> | null>(null);
@@ -191,7 +193,7 @@ function ChangeLogCard({ data, leadId, myName, myPosition }: { data: Data; leadI
           </div>
           <div className="flex gap-2">
             {data.changes.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => runPdf(() => printChangeLog([...data.changes].reverse(), data.residentName, data.roomNumber))} className="cursor-pointer">
+              <Button size="sm" variant="ghost" onClick={() => { logAccess({ kind: "print", leadId, what: "Significant change log (PDF)" }); void runPdf(() => printChangeLog([...data.changes].reverse(), data.residentName, data.roomNumber)); }} className="cursor-pointer">
                 <FileDown className="w-4 h-4" />Print
               </Button>
             )}

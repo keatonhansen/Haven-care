@@ -35,6 +35,7 @@ import { errorText } from "@/pages/time-clock/_lib/format.ts";
 import { dateLabel } from "@/pages/training/_lib/status.ts";
 import SeparationDialog from "./_components/separation-dialog.tsx";
 import AccessDialog from "./_components/access-dialog.tsx";
+import { readStaffSession } from "@/lib/staff-session.ts";
 
 type User = Doc<"users">;
 type Role = NonNullable<User["role"]>;
@@ -87,6 +88,7 @@ function EditStaffDialog({
   const updateRole = useMutation(api.users.updateRole);
   const updateProfile = useMutation(api.users.updateStaffProfile);
   const assignLocation = useMutation(api.locations.assignUserLocation);
+  const resetMfa = useMutation(api.mfa.resetForUser);
   const locations = useQuery(api.locations.list);
   const [form, setForm] = useState<EditForm>({
     role: user.role ?? "sales",
@@ -101,6 +103,19 @@ function EditStaffDialog({
   const isAdmin = currentUser.role === "admin" || currentUser.role === "corporate";
 
   const sf = (key: keyof EditForm, val: string) => setForm((f) => ({ ...f, [key]: val }));
+
+  // Lost phone: clears this person's authenticator and signs them out everywhere.
+  // They set up a new one at their next sign-in. Nobody can reset their own.
+  const handleResetMfa = async () => {
+    if (!window.confirm(`Reset ${user.name ?? "this person"}'s authenticator? They will be signed out and must set it up again.`)) return;
+    try {
+      const sessionId = readStaffSession();
+      await resetMfa({ targetUserId: user._id, ...(sessionId ? { sessionId } : {}) });
+      toast.success("Authenticator reset. They will set up a new one at next sign-in.");
+    } catch (e) {
+      toast.error(errorText(e, "Could not reset the authenticator"));
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -199,6 +214,9 @@ function EditStaffDialog({
           )}
         </div>
         <DialogFooter>
+          {isAdmin && user._id !== currentUser._id && (
+            <Button variant="outline" className="mr-auto" onClick={handleResetMfa}>Reset authenticator</Button>
+          )}
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           {isAdmin && (
             <Button onClick={handleSave} disabled={saving}>{saving ? "Saving..." : "Save Changes"}</Button>

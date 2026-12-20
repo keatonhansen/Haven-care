@@ -1,3 +1,4 @@
+import { useLogRosterPrint } from "@/hooks/use-record-access-log.ts";
 import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { AlertTriangle, Printer, Search, Siren } from "lucide-react";
@@ -30,6 +31,7 @@ export default function EvacuationRosterPage() {
   const { homeId, choose } = useHomeCommunity();
   const [picked, setPicked] = useState<Id<"locations"> | null>(null);
   const data = useQuery(api.evacuation.roster, { locationId: picked ?? homeId });
+  useLogRosterPrint("Evacuation roster", data?.rows.length);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<RosterRow | null>(null);

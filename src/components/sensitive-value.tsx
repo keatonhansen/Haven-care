@@ -1,3 +1,4 @@
+import { useStaffSession } from "@/lib/staff-session.ts";
 import { useState } from "react";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -30,6 +31,7 @@ const formatValue = (value: string, asDate: boolean | undefined) => {
 /** A masked sensitive value. Revealing it fetches the value and records a PHI_VIEW in the audit log. */
 export default function SensitiveValue({ leadId, field, hasValue, masked, asDate, className }: Props) {
   const reveal = useMutation(api.security.revealField);
+  const sessionId = useStaffSession();
   const [value, setValue] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const label = PHI_FIELD_LABELS[field];
@@ -39,7 +41,7 @@ export default function SensitiveValue({ leadId, field, hasValue, masked, asDate
   const show = async () => {
     setBusy(true);
     try {
-      const v = await reveal({ leadId, field });
+      const v = await reveal({ leadId, field, sessionId: sessionId ?? undefined });
       setValue(v ?? "");
     } catch (e) {
       toast.error(e instanceof ConvexError && typeof (e.data as { message?: unknown })?.message === "string" ? (e.data as { message: string }).message : `Couldn't show the ${label.toLowerCase()}`);
