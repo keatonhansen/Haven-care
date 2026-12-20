@@ -14,6 +14,14 @@ export const AUDIT_ACTIONS = {
   PHI_VIEW: "PHI_VIEW",
   BREAK_GLASS: "BREAK_GLASS",
   AUDIT_EXPORT: "AUDIT_EXPORT",
+  RECORD_VIEW: "RECORD_VIEW",
+  RECORD_PRINT: "RECORD_PRINT",
+  RECORD_EXPORT: "RECORD_EXPORT",
+  MFA_ENROLLED: "MFA_ENROLLED",
+  MFA_FAILED: "MFA_FAILED",
+  MFA_RESET: "MFA_RESET",
+  SESSION_LOCKED: "SESSION_LOCKED",
+  SESSION_ENDED: "SESSION_ENDED",
 } as const;
 
 // PINs anyone would guess first
@@ -108,6 +116,7 @@ export type AuditRowLike = {
   resourceLabel?: string;
   description: string;
   leadId?: string;
+  device?: string;
 };
 
 export const AUDIT_CSV_COLUMNS = ["Time (UTC)", "User", "Email", "Action", "Record type", "Record", "Resident ID", "Description"] as const;
@@ -125,6 +134,7 @@ export function auditCsvRows(logs: AuditRowLike[]): Record<string, string>[] {
     "Record type": safeCell(l.resourceType),
     Record: safeCell(l.resourceLabel ?? ""),
     "Resident ID": l.leadId ?? "",
+    Device: safeCell(l.device ?? ""),
     Description: safeCell(l.description),
   }));
 }

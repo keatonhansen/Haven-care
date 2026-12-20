@@ -11,14 +11,19 @@ type Role = "corporate" | "admin" | "nursing" | "cna" | "maintenance" | "sales";
 async function setup(t: ReturnType<typeof convexTest>) {
   const home = await t.run((ctx) => ctx.db.insert("locations", { name: "A", slug: "a", isActive: true }));
   const other = await t.run((ctx) => ctx.db.insert("locations", { name: "B", slug: "b", isActive: true }));
-  const make = async (subject: string, role: Role, loc?: Id<"locations">) => {
+  const make = async (subject: string, role: Role, loc?: Id<"locations">, title?: string) => {
     const identity = t.withIdentity({ subject, name: subject, email: `${subject}@example.com` });
     await identity.mutation(api.users.updateCurrentUser, {});
     const me = await identity.query(api.users.getCurrentUser, {});
-    await t.run((ctx) => ctx.db.patch(me!._id, { role, locationId: loc }));
-    return { identity, userId: me!._id };
+    // Every test user starts with an active, MFA-verified session (the security gate needs one)
+    const sessionId = await t.run(async (ctx) => {
+      await ctx.db.patch(me!._id, { role, locationId: loc, ...(title ? { title } : {}) });
+      const now = Date.now();
+      return ctx.db.insert("staff_sessions", { userId: me!._id, startedAt: now, lastActivityAt: now, mfaVerifiedAt: now });
+    });
+    return { identity, userId: me!._id, sessionId };
   };
-  const ed = await make("ed", "admin", home);
+  const ed = await make("ed", "admin", home, "Executive Director");
   const nurse = await make("nurse", "nursing", home);
   const cna = await make("cna", "cna", home);
   const fixer = await make("fixer", "maintenance", home);

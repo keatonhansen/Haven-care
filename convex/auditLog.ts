@@ -5,6 +5,8 @@ import { paginationOptsValidator } from "convex/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel.d.ts";
 import { AUDIT_ACTIONS, MAX_EXPORT_ROWS, auditCsvRows } from "./securityLogic.ts";
+import { requireActiveSession } from "./staffSessions.ts";
+import { canOpenFullRecord } from "./securityAccess.ts";
 
 // ─── Internal helper to write audit log entries ───────────────────────────────
 // Call this from other mutations to record changes.
@@ -41,6 +43,8 @@ export async function logAction(
     description: string;
     leadId?: Id<"leads">;
     priority?: "high";
+    /** Browser/device label, from the person's staff session */
+    device?: string;
   }
 ) {
   const identity = await ctx.auth.getUserIdentity();
@@ -73,6 +77,7 @@ export async function logAction(
     description: params.description,
     leadId: params.leadId,
     priority: params.priority,
+    device: params.device,
   });
 }
 
@@ -89,6 +94,8 @@ async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   if (user.role !== "admin" && user.role !== "corporate") {
     throw new ConvexError({ message: "Admin access required", code: "FORBIDDEN" });
   }
+  // The audit log is itself sensitive: only from a session that passed MFA and isn't locked
+  await requireActiveSession(ctx, user);
   return user;
 }
 
@@ -197,15 +204,72 @@ export const exportRows = mutation({
 export const listForLead = query({
   args: { leadId: v.id("leads") },
   handler: async (ctx, args) => {
-    // Allow any authenticated staff to view audit log for a resident
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    const lead = await ctx.db.get("leads", args.leadId);
+    // Only people who can open this resident's full record (or break-glass into it) see its history
+    if (!user || user.isActive === false || !lead || !(await canOpenFullRecord(ctx, user, lead))) return [];
+    await requireActiveSession(ctx, user);
 
     return await ctx.db
       .query("audit_logs")
       .withIndex("by_lead", (q) => q.eq("leadId", args.leadId))
       .order("desc")
       .take(100);
+  },
+});
+
+const RECORD_KIND = {
+  view: { action: AUDIT_ACTIONS.RECORD_VIEW, verb: "viewed" },
+  print: { action: AUDIT_ACTIONS.RECORD_PRINT, verb: "printed" },
+  export: { action: AUDIT_ACTIONS.RECORD_EXPORT, verb: "exported" },
+} as const;
+
+/**
+ * Records that someone looked at, printed or exported resident data: who, which record, when
+ * (the entry's time), and from where (their browser and device). Call it from the screen at the
+ * moment it happens. It only ever inserts.
+ */
+export const logRecordAccess = mutation({
+  args: {
+    kind: v.union(v.literal("view"), v.literal("print"), v.literal("export")),
+    leadId: v.optional(v.id("leads")),
+    /** What was opened, printed or exported, e.g. "Resident record", "Service plan", "ECP (CSV)" */
+    what: v.string(),
+    /** For exports that cover several residents */
+    residentCount: v.optional(v.number()),
+    sessionId: v.optional(v.id("staff_sessions")),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_token", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) throw new ConvexError({ message: "User not found", code: "NOT_FOUND" });
+    const session = await requireActiveSession(ctx, user, args.sessionId);
+    const lead = args.leadId ? await ctx.db.get("leads", args.leadId) : null;
+    if (args.leadId && (!lead || !(await canOpenFullRecord(ctx, user, lead)))) {
+      throw new ConvexError({ message: "You can't open this resident's record", code: "FORBIDDEN" });
+    }
+    const kind = RECORD_KIND[args.kind];
+    const what = args.what.trim().slice(0, 120) || "Resident data";
+    const residentName = lead ? `${lead.firstName} ${lead.lastName}`.trim() : undefined;
+    const subject = residentName ?? (args.residentCount ? `${args.residentCount} residents` : "residents");
+    await ctx.db.insert("audit_logs", {
+      userId: user._id, userName: user.name, userEmail: user.email,
+      action: kind.action, resourceType: "lead", resourceId: lead?._id, resourceLabel: residentName,
+      leadId: lead?._id,
+      after: args.residentCount ? JSON.stringify({ residents: args.residentCount }) : undefined,
+      description: `${user.name ?? "Staff"} ${kind.verb} ${what} for ${subject}`,
+      device: session.device,
+    });
+    return null;
   },
 });
 

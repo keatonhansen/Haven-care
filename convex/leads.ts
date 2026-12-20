@@ -8,6 +8,7 @@ import { logAction } from "./auditLog.ts";
 import { placeInRoom, startTurnover } from "./rooms.ts";
 import { requireUsableAgency } from "./placementAgencies.ts";
 import { activeBreakGlass } from "./securityAccess.ts";
+import { activeSessionFor } from "./staffSessions.ts";
 
 async function getUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -161,10 +162,12 @@ export const list = query({
 
 export const get = query({
   // A string, not v.id: a malformed id in the address bar shows "not found" instead of crashing
-  args: { id: v.string() },
+  args: { id: v.string(), sessionId: v.optional(v.id("staff_sessions")) },
   handler: async (ctx, args) => {
     const user = await getUser(ctx);
     if (!user) return null;
+    // The full record needs a signed-in session that passed MFA, isn't locked or idle, and is under 12 hours old
+    if (!(await activeSessionFor(ctx, user._id, args.sessionId))) return null;
     const leadId = ctx.db.normalizeId("leads", args.id);
     if (!leadId) return null;
     const lead = await ctx.db.get(leadId);

@@ -4,8 +4,10 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { getCurrentUser } from "./locationScope.ts";
 import { logAction } from "./auditLog.ts";
-import { pushUrgentToLocation } from "./pushIdentities.ts";
-import { activeBreakGlass, canOpenFullRecord, normallyCanOpen, seesFullRecord } from "./securityAccess.ts";
+import { visitorIdFor } from "./pushIdentities.ts";
+import { internal } from "./_generated/api";
+import { activeBreakGlass, breakGlassRecipients, canOpenFullRecord, normallyCanOpen, seesFullRecord } from "./securityAccess.ts";
+import { requireActiveSession } from "./staffSessions.ts";
 import {
   AUDIT_ACTIONS, MAX_PIN_ATTEMPTS, PHI_FIELD_LABELS, grantExpiry, hashPin, normalizeSsn, pinCheckResult, pinProblem,
   primaryDiagnosis, reasonProblem, toHex, type PinCheck,
@@ -124,6 +126,7 @@ export const revealField = mutation({
     const lead = await ctx.db.get("leads", args.leadId);
     if (!lead) return fail("NOT_FOUND", "Resident not found");
     if (!(await canOpenFullRecord(ctx, user, lead))) return fail("FORBIDDEN", "You don't have access to this resident's record");
+    const session = await requireActiveSession(ctx, user);
 
     let value: string | null = null;
     if (args.field === "ssn") {
@@ -139,6 +142,7 @@ export const revealField = mutation({
       action: AUDIT_ACTIONS.PHI_VIEW, resourceType: "lead", resourceId: lead._id, resourceLabel: residentName(lead), leadId: lead._id,
       after: { field: args.field, viewedAt: at, viewedBy: user.name ?? user.email ?? "Staff", ...(args.field === "diagnosis" && { primary: !!primaryDiagnosis(value) }) },
       description: `${user.name ?? "Staff"} viewed ${PHI_FIELD_LABELS[args.field].toLowerCase()} for ${residentName(lead)}`,
+      device: session.device,
     });
     return value;
   },
@@ -201,6 +205,7 @@ export const breakGlass = mutation({
     if (problem) return fail("BAD_REQUEST", problem);
     if (normallyCanOpen(user, lead) && seesFullRecord(user)) return fail("BAD_REQUEST", "You already have access to this record");
     if (await activeBreakGlass(ctx, user._id, lead._id)) return fail("CONFLICT", "You already have emergency access to this record");
+    const session = await requireActiveSession(ctx, user);
 
     const reason = args.reason.trim();
     const now = Date.now();
@@ -214,26 +219,24 @@ export const breakGlass = mutation({
       action: AUDIT_ACTIONS.BREAK_GLASS, resourceType: "lead", resourceId: lead._id, resourceLabel: residentName(lead), leadId: lead._id,
       after: { priority: "high", reason, expiresAt },
       description: `EMERGENCY ACCESS: ${userName} opened ${residentName(lead)}'s record. Reason: ${reason}`,
+      priority: "high",
+      device: session.device,
     });
     await alertExecutiveDirector(ctx, lead, user, reason);
     return { expiresAt };
   },
 });
 
-/** The Executive Director is the community administrator. Corporate is alerted when there isn't one. */
+/** Alerts the Executive Director(s) and acting administrator (corporate if there's nobody), in the app and by push. */
 async function alertExecutiveDirector(ctx: MutationCtx, lead: Doc<"leads">, requester: Doc<"users">, reason: string) {
-  const staff = lead.locationId
-    ? await ctx.db.query("users").withIndex("by_location", (q) => q.eq("locationId", lead.locationId)).take(300)
-    : [];
-  let recipients = staff.filter((u) => u.role === "admin" && u.isActive !== false && u._id !== requester._id);
-  if (recipients.length === 0) {
-    const all = await ctx.db.query("users").take(1000);
-    recipients = all.filter((u) => u.role === "corporate" && u.isActive !== false && u._id !== requester._id);
-  }
+  const recipients = await breakGlassRecipients(ctx, lead, requester._id);
   const title = "Emergency record access (break-glass)";
   const body = `${requester.name ?? "A staff member"} opened ${residentName(lead)}'s record. Reason: ${reason.slice(0, 200)}`;
   for (const r of recipients) {
     await ctx.db.insert("notifications", { userId: r._id, type: "break_glass", title, body, leadId: lead._id, createdBy: requester._id });
   }
-  await pushUrgentToLocation(ctx, lead.locationId, { title, body, roles: new Set(["admin"]), excludeUserId: requester._id });
+  const visitorIds = recipients.map(visitorIdFor).filter((id): id is string => id !== null);
+  if (visitorIds.length > 0) {
+    await ctx.scheduler.runAfter(0, internal.pushNotifications.sendNotification, { visitorIds, title, body, urgency: "high" });
+  }
 }

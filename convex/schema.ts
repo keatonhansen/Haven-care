@@ -2470,6 +2470,8 @@ export default defineSchema({
     leadId: v.optional(v.id("leads")),  // for records tied to a resident
     // Entries a reviewer must look at first (e.g. DACS supervised onboarding overrides)
     priority: v.optional(v.literal("high")),
+    // Where it came from: the browser and device the person used (Convex functions can't see an IP address)
+    device: v.optional(v.string()),
   })
     .index("by_resource", ["resourceType", "resourceId"])
     .index("by_lead", ["leadId"])
@@ -2483,6 +2485,29 @@ export default defineSchema({
     salt: v.string(),
     failedAttempts: v.number(),
     updatedAt: v.string(), // ISO 8601 UTC
+  }).index("by_user", ["userId"]),
+
+  // Authenticator-app (TOTP) enrollment, one per staff member. There is no "off" switch:
+  // an admin can only reset someone else's, which makes them enroll again.
+  staff_mfa: defineTable({
+    userId: v.id("users"),
+    secret: v.string(),                       // base32 TOTP secret
+    confirmedAt: v.optional(v.number()),      // set once the first code is entered
+    lastUsedStep: v.optional(v.number()),     // last accepted 30-second step, so a code can't be reused
+  }).index("by_user", ["userId"]),
+
+  // One signed-in browser. The server decides from this row whether resident data may be read:
+  // MFA passed, not locked, active in the last 10 minutes, and under 12 hours old.
+  staff_sessions: defineTable({
+    userId: v.id("users"),
+    startedAt: v.number(),
+    lastActivityAt: v.number(),
+    mfaVerifiedAt: v.optional(v.number()),
+    lockedAt: v.optional(v.number()),
+    endedAt: v.optional(v.number()),
+    endReason: v.optional(v.string()),        // sign_out | expired | pin_failures | mfa_failures | mfa_reset
+    mfaFailures: v.optional(v.number()),      // wrong authenticator codes in this session
+    device: v.optional(v.string()),           // browser + device label shown in the audit log
   }).index("by_user", ["userId"]),
 
   // Highly sensitive resident identifiers, kept out of `leads` so no list or profile query ever sends them

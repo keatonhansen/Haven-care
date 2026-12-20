@@ -27,3 +27,37 @@ export async function canOpenFullRecord(ctx: QueryCtx | MutationCtx, user: Doc<"
   if (normallyCanOpen(user, lead) && seesFullRecord(user)) return true;
   return !!(await activeBreakGlass(ctx, user._id, lead._id));
 }
+
+/** Job titles that count as the Executive Director (Haven has no separate role for it). */
+export const isExecutiveDirectorTitle = (title: string | undefined) => /\bexecutive\s+director\b/i.test(title ?? "");
+
+/**
+ * Who is alerted when someone uses break-glass on a resident: every active staff member at that
+ * community titled "Executive Director", plus whoever is acting administrator today. If nobody
+ * fits, corporate is alerted instead. The person who broke the glass is never alerted about themselves.
+ */
+export async function breakGlassRecipients(
+  ctx: QueryCtx | MutationCtx,
+  lead: Doc<"leads">,
+  requesterId: Id<"users">,
+  today: string = new Date().toISOString().slice(0, 10),
+): Promise<Doc<"users">[]> {
+  const out = new Map<Id<"users">, Doc<"users">>();
+  if (lead.locationId) {
+    const staff = await ctx.db.query("users").withIndex("by_location", (q) => q.eq("locationId", lead.locationId)).take(500);
+    for (const u of staff) if (u.isActive !== false && isExecutiveDirectorTitle(u.title)) out.set(u._id, u);
+    const acting = await ctx.db
+      .query("acting_administrators")
+      .withIndex("by_location_and_end", (q) => q.eq("locationId", lead.locationId!).gte("endDate", today))
+      .take(50);
+    for (const a of acting) {
+      if (a.revokedAt || a.startDate > today || out.has(a.actingUserId)) continue;
+      const u = await ctx.db.get("users", a.actingUserId);
+      if (u && u.isActive !== false) out.set(u._id, u);
+    }
+  }
+  out.delete(requesterId);
+  if (out.size > 0) return [...out.values()];
+  const all = await ctx.db.query("users").take(2000);
+  return all.filter((u) => u.role === "corporate" && u.isActive !== false && u._id !== requesterId);
+}

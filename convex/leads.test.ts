@@ -19,6 +19,9 @@ async function makeUser(
       role,
       ...(locationId ? { locationId: locationId as never } : {}),
     });
+    // Security milestone: resident reads need an active, MFA-verified session
+    const now = Date.now();
+    await ctx.db.insert("staff_sessions", { userId: current._id, startedAt: now, lastActivityAt: now, mfaVerifiedAt: now });
   });
   return identity;
 }
