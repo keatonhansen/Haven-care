@@ -108,21 +108,22 @@ describe("medication refill loop", () => {
     s.nurse.mutation(api.medications.recordAdministration, {
       medicationId: s.med._id, leadId: s.leadId, date, timeWindow: "morning", status: "given",
     });
+  // Delivery starts the order today, so the doses are charted on later days (no charting before an order starts)
 
   it("counts down doses and sends a refill request to the physician at 10 left", async () => {
     const s = await deliverTrackedMed(12);
-    await give(s, "2026-10-01");
+    await give(s, "2099-10-01");
     expect(await s.t.query(api.physicianPortal.listRefillRequests, { token: s.token })).toHaveLength(0);
-    await give(s, "2026-10-02");
+    await give(s, "2099-10-02");
 
     const requests = await s.t.query(api.physicianPortal.listRefillRequests, { token: s.token });
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ medicationName: "Lisinopril", dosesRemaining: 10 });
 
     // Further doses don't create duplicate requests; undo restores the count
-    await give(s, "2026-10-03");
+    await give(s, "2099-10-03");
     await s.nurse.mutation(api.medications.undoAdministration, {
-      medicationId: s.med._id, leadId: s.leadId, date: "2026-10-03", timeWindow: "morning",
+      medicationId: s.med._id, leadId: s.leadId, date: "2099-10-03", timeWindow: "morning",
     });
     expect(await s.t.query(api.physicianPortal.listRefillRequests, { token: s.token })).toHaveLength(1);
     const [med] = await s.nurse.query(api.medications.listByResident, { leadId: s.leadId });
@@ -131,7 +132,7 @@ describe("medication refill loop", () => {
 
   it("restarts the fill process when the physician approves, restocking the same medication", async () => {
     const s = await deliverTrackedMed(11);
-    await give(s, "2026-10-01");
+    await give(s, "2099-10-01");
     const [request] = await s.t.query(api.physicianPortal.listRefillRequests, { token: s.token });
     if (!request) throw new Error("missing request");
 
@@ -162,7 +163,7 @@ describe("medication refill loop", () => {
     const [med] = await s.nurse.query(api.medications.listByResident, { leadId: s.leadId });
     if (!med) throw new Error("missing med");
     await s.nurse.mutation(api.medications.recordAdministration, {
-      medicationId: med._id, leadId: s.leadId, date: "2026-10-01", timeWindow: "morning", status: "given",
+      medicationId: med._id, leadId: s.leadId, date: "2099-10-01", timeWindow: "morning", status: "given",
     });
     expect(await s.nurse.query(api.refills.listRequests, {})).toHaveLength(0);
   });

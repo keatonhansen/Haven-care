@@ -8,6 +8,7 @@ import { canAccessLocation, getCurrentUser } from "./locationScope";
 import { can } from "./permissionGuard";
 import { logAction } from "./auditLog";
 import { queueCosign } from "./medOversight";
+import { checkAllergy } from "./medRules";
 import { routeValidator } from "./physicianOrders";
 import { needsCosign } from "./medOversightLogic";
 import {
@@ -150,6 +151,8 @@ export const apply = mutation({
     }))),
     // Staff confirm a signed physician order is on file before any medication is charted
     signedOrderConfirmed: v.optional(v.boolean()),
+    // Rule 2.6: one reason (nurse/admin only) covering every checked medication that matches a resident allergy
+    allergyOverrideReason: v.optional(v.string()),
     vitalIndexes: v.optional(v.array(v.number())),
     note: v.optional(v.string()),
   },
@@ -205,7 +208,10 @@ export const apply = mutation({
       });
     }
 
+    // Allergies charted from this same document count too, so re-read the resident after the profile patch
+    const allergyLead = meds.length ? (await ctx.db.get(lead._id)) ?? lead : lead;
     for (const m of meds) {
+      await checkAllergy(ctx, user, allergyLead, m.name.trim(), args.allergyOverrideReason);
       const fields = {
         name: m.name.trim().slice(0, 200), dose: m.dose.trim().slice(0, 100), route: m.route,
         frequency: m.frequency.trim().slice(0, 200), type: m.type,

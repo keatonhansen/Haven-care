@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { ROUTE_LABELS, errorMessage } from "@/lib/physician-orders.ts";
+import { useAllergyOverride } from "@/components/allergy-override.tsx";
 
 type Route = Doc<"physician_orders">["route"];
 type MedType = Doc<"physician_orders">["type"];
@@ -23,6 +24,7 @@ const EMPTY = {
 export default function StaffOrderDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const residents = useQuery(api.physicianOrders.residentOptions, open ? {} : "skip");
   const createOrder = useMutation(api.physicianOrders.createStaffOrder);
+  const allergy = useAllergyOverride();
   const [f, setF] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof EMPTY>(k: K, val: (typeof EMPTY)[K]) => setF((p) => ({ ...p, [k]: val }));
@@ -35,7 +37,7 @@ export default function StaffOrderDialog({ open, onClose }: { open: boolean; onC
     setSaving(true);
     try {
       const refills = f.refills ? Number(f.refills) : undefined;
-      await createOrder({
+      const args = {
         leadId: f.leadId as Id<"leads">,
         physicianName: f.physicianName.trim(),
         medicationName: f.medicationName.trim(),
@@ -46,9 +48,11 @@ export default function StaffOrderDialog({ open, onClose }: { open: boolean; onC
         instructions: f.instructions.trim() || undefined,
         quantity: f.quantity.trim() || undefined,
         refills: refills !== undefined && Number.isFinite(refills) ? refills : undefined,
-      });
-      toast.success("Order added to the queue");
-      close();
+      };
+      await allergy.guard(
+        async (allergyOverrideReason) => { await createOrder({ ...args, allergyOverrideReason }); },
+        () => { toast.success("Order added to the queue"); close(); },
+      );
     } catch (err) {
       toast.error(errorMessage(err, "Could not add order"));
     } finally {
@@ -57,6 +61,8 @@ export default function StaffOrderDialog({ open, onClose }: { open: boolean; onC
   };
 
   return (
+    <>
+    {allergy.dialog}
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -106,5 +112,6 @@ export default function StaffOrderDialog({ open, onClose }: { open: boolean; onC
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

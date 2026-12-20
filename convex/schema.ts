@@ -737,6 +737,8 @@ export default defineSchema({
     refillOfMedicationId: v.optional(v.id("medications")),
     refillRequestId: v.optional(v.id("refill_requests")),
     // Included in an order sheet downloaded for the pharmacy
+    // A nurse or administrator ordered this despite a matching resident allergy (rule 2.6)
+    allergyOverride: v.optional(v.object({ leadId: v.id("leads"), reason: v.string(), by: v.id("users"), at: v.string() })),
     sentToPharmacyAt: v.optional(v.string()),
   }).index("by_status", ["status"]).index("by_lead", ["leadId"]),
 
@@ -767,6 +769,11 @@ export default defineSchema({
       v.literal("swallowing"), v.literal("out_of_building"), v.literal("npo"), v.literal("other"),
     )),
     rnNotified: v.optional(v.boolean()),
+    // Controlled substance given: the second staff member who witnessed it with their own PIN
+    witnessedBy: v.optional(v.id("users")),
+    witnessedByName: v.optional(v.string()),
+    // Why an already-charted dose was charted again (MAR correction)
+    correctionReason: v.optional(v.string()),
   })
     .index("by_lead_and_date", ["leadId", "date"])
     .index("by_medication", ["medicationId"])

@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils.ts";
 import { errorText } from "@/pages/time-clock/_lib/format.ts";
 import ClinicalSection from "./clinical-section.tsx";
 import { clinicalCount, initialPicks, type ClinicalPicks } from "../../_lib/import-picks.ts";
+import { useAllergyOverride } from "@/components/allergy-override.tsx";
 
 export type ImportRow = NonNullable<FunctionReturnType<typeof api.chartImports.listForResident>>[number];
 
@@ -45,6 +46,7 @@ function ValueEditor({ row, value, onChange }: { row: DiffRow; value: string; on
 /** Side-by-side review: what the chart has now vs what the document says. Staff check what to apply. */
 export default function ReviewDialog({ row, residentName, onClose }: { row: ImportRow; residentName: string; onClose: () => void }) {
   const apply = useMutation(api.chartImports.apply);
+  const allergy = useAllergyOverride();
   const dismiss = useMutation(api.chartImports.dismiss);
   const ex = row.extracted;
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(row.diff.map((d) => [d.key, d.found])));
@@ -78,16 +80,20 @@ export default function ReviewDialog({ row, residentName, onClose }: { row: Impo
     setBusy(true);
     try {
       const picked = Object.fromEntries([...checked].map((k) => [k, values[k] ?? ""]));
-      const n = await apply({
+      let n = 0;
+      const args = {
         id: row._id,
         values: picked,
         meds: meds.map(({ checked: _c, onEmar: _o, ...m }) => m),
         signedOrderConfirmed: meds.length ? clinicalPicks.signedOrder : undefined,
         vitalIndexes: [...clinicalPicks.vitals],
         note: clinicalPicks.noteOn ? clinicalPicks.note : undefined,
-      });
-      toast.success(`${n} item${n === 1 ? "" : "s"} added to the chart`);
-      onClose();
+      };
+      // One reason covers every checked medication that matches an allergy
+      await allergy.guard(
+        async (allergyOverrideReason) => { n = await apply({ ...args, allergyOverrideReason }); },
+        () => { toast.success(`${n} item${n === 1 ? "" : "s"} added to the chart`); onClose(); },
+      );
     } catch (err) {
       toast.error(errorText(err, "Couldn't update the chart"));
     } finally {
@@ -106,6 +112,8 @@ export default function ReviewDialog({ row, residentName, onClose }: { row: Impo
   };
 
   return (
+    <>
+    {allergy.dialog}
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0">
         <DialogHeader className="p-6 pb-3">
@@ -184,6 +192,7 @@ export default function ReviewDialog({ row, residentName, onClose }: { row: Impo
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 

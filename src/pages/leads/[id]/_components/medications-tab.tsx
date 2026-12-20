@@ -30,6 +30,8 @@ import { cn } from "@/lib/utils.ts";
 import { errorMessage } from "@/lib/physician-orders.ts";
 import MedReviewCard from "./med-oversight/med-review-card.tsx";
 import type { Id, Doc } from "@/convex/_generated/dataModel.d.ts";
+import { useAllergyOverride } from "@/components/allergy-override.tsx";
+import { errorText } from "@/pages/time-clock/_lib/format.ts";
 
 type Lead = Doc<"leads">;
 
@@ -96,6 +98,7 @@ function MedFormDialog({
 
   const add = useMutation(api.medications.addMedication);
   const update = useMutation(api.medications.updateMedication);
+  const allergy = useAllergyOverride();
 
   const toggleWindow = (tw: string) => {
     setForm((f) => ({
@@ -117,36 +120,33 @@ function MedFormDialog({
     }
     setSaving(true);
     try {
-      if (existing) {
-        await update({
-          id: existing._id,
-          ...form,
-          instructions: form.instructions || undefined,
-          prescriber: form.prescriber || undefined,
-          startDate: form.startDate || undefined,
-          endDate: form.endDate || undefined,
-        });
-        toast.success("Medication updated");
-      } else {
-        await add({
-          leadId,
-          ...form,
-          instructions: form.instructions || undefined,
-          prescriber: form.prescriber || undefined,
-          startDate: form.startDate || undefined,
-          endDate: form.endDate || undefined,
-        });
-        toast.success("Medication added");
-      }
-      onClose();
-    } catch {
-      toast.error("Failed to save medication");
+      const common = {
+        ...form,
+        instructions: form.instructions || undefined,
+        prescriber: form.prescriber || undefined,
+        startDate: form.startDate || undefined,
+        endDate: form.endDate || undefined,
+      };
+      await allergy.guard(
+        async (allergyOverrideReason) => {
+          if (existing) await update({ id: existing._id, ...common, allergyOverrideReason });
+          else await add({ leadId, ...common, allergyOverrideReason });
+        },
+        () => {
+          toast.success(existing ? "Medication updated" : "Medication added");
+          onClose();
+        },
+      );
+    } catch (err) {
+      toast.error(errorText(err, "Failed to save medication"));
     } finally {
       setSaving(false);
     }
   };
 
   return (
+    <>
+    {allergy.dialog}
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -263,6 +263,7 @@ function MedFormDialog({
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 

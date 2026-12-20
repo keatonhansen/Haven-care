@@ -8,6 +8,8 @@ import { queueCosign } from "./medOversight.ts";
 import { NURSE_ROLES, describeMedChange } from "./medOversightLogic.ts";
 import { REFUSAL_REASONS, doseBlocker } from "./medAssistLogic.ts";
 import { notifyClinicalStaff } from "./physicianOrders.ts";
+import { checkAllergy, verifyWitness, witnessCandidates } from "./medRules.ts";
+import { MIN_CORRECTION_REASON, orderStoppedOn } from "./medRulesLogic.ts";
 import { inScope, requireMedOf, requireMedWriter, requireResident, requireStaffWithSession, residentFor, staffWithSession } from "./residentAccess.ts";
 
 const refusalReasonValidator = v.union(
@@ -51,11 +53,14 @@ export const addMedication = mutation({
     prescriber: v.optional(v.string()),
     startDate: v.optional(v.string()),
     endDate: v.optional(v.string()),
+    // Rule 2.6: required (nurse/admin only) when the drug matches one of the resident's allergies
+    allergyOverrideReason: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { allergyOverrideReason, ...args }) => {
     const user = await requireStaffWithSession(ctx);
     await requireMedWriter(ctx, user);
-    await requireResident(ctx, user, args.leadId);
+    const lead = await requireResident(ctx, user, args.leadId);
+    await checkAllergy(ctx, user, lead, args.name, allergyOverrideReason);
     const id = await ctx.db.insert("medications", { ...args, isActive: true });
     await queueCosign(ctx, user, { _id: id, leadId: args.leadId, name: args.name, dose: args.dose }, "added",
       `${args.name} ${args.dose}, ${args.route}, ${args.frequency}${args.timeWindows.length ? ` (${args.timeWindows.join(", ")})` : ""}`);
@@ -88,14 +93,19 @@ export const updateMedication = mutation({
     startDate: v.optional(v.string()),
     endDate: v.optional(v.string()),
     isActive: v.optional(v.boolean()),
+    allergyOverrideReason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await requireStaffWithSession(ctx);
     await requireMedWriter(ctx, user);
-    const { id, ...fields } = args;
+    const { id, allergyOverrideReason, ...fields } = args;
     const existing = await ctx.db.get(id);
     if (!existing) throw new ConvexError({ message: "Medication not found", code: "NOT_FOUND" });
-    await requireResident(ctx, user, existing.leadId);
+    const lead = await requireResident(ctx, user, existing.leadId);
+    // Renaming an order to a drug the resident is allergic to is the same as ordering it
+    if (fields.name !== undefined && fields.name.trim().toLowerCase() !== existing.name.trim().toLowerCase()) {
+      await checkAllergy(ctx, user, lead, fields.name, allergyOverrideReason, id);
+    }
     await ctx.db.patch(id, fields);
     const statusChange = fields.isActive !== undefined && fields.isActive !== existing.isActive;
     const clinical = describeMedChange(existing, fields);
@@ -302,33 +312,23 @@ export const recordAdministration = mutation({
     refusalReason: v.optional(refusalReasonValidator),
     // Tell the nurse about this refusal
     notifyRn: v.optional(v.boolean()),
+    // Required to chart a dose that is already charted (a MAR correction)
+    correctionReason: v.optional(v.string()),
+    // Controlled substance given: a second eMAR-trained staff member and their own 4-digit PIN
+    witnessId: v.optional(v.id("users")),
+    witnessPin: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<{ ok: true } | { ok: false; message: string; attemptsLeft?: number; lockedOut?: boolean }> => {
     const user = await requireStaffWithSession(ctx);
     await requireMedWriter(ctx, user);
-    await requireResident(ctx, user, args.leadId);
-    await requireMedOf(ctx, args.medicationId, args.leadId);
-    // Old clients send no reason code; only enforce the eMAR rules when the Med Pass sends them
-    const lead = await ctx.db.get(args.leadId);
-    if (args.refusalReason !== undefined || lead?.medAssistanceLevel) {
-      const blocker = doseBlocker({
-        level: lead?.medAssistanceLevel, familyWaiverOnFile: !!lead?.familyWaiverOnFile,
-        status: args.status, note: args.note,
-        refusalReason: args.status === "refused" ? args.refusalReason : undefined,
-      });
-      if (blocker) throw new ConvexError({ message: blocker, code: "BAD_REQUEST" });
-    }
-    const refusal = args.status === "refused" ? { refusalReason: args.refusalReason, rnNotified: args.notifyRn || undefined } : { refusalReason: undefined, rnNotified: undefined };
-    if (args.status === "refused" && args.notifyRn && lead) {
-      const med = await ctx.db.get(args.medicationId);
-      await notifyClinicalStaff(ctx, lead.locationId, {
-        title: `Medication refused: ${lead.firstName} ${lead.lastName}`,
-        body: `${med ? `${med.name} ${med.dose}` : "A medication"} (${args.timeWindow}) refused: ${args.refusalReason ? REFUSAL_REASONS[args.refusalReason] : "no reason"}${args.note ? `. ${args.note}` : ""}`,
-        leadId: lead._id, roles: NURSE_ROLES,
-      });
-    }
+    const lead = await requireResident(ctx, user, args.leadId);
+    const med = await requireMedOf(ctx, args.medicationId, args.leadId);
 
-    // Upsert: check for existing record
+    // Rule 2.3a: no dose on a stopped order (discontinued, not started yet, or past its end date)
+    const stopped = orderStoppedOn(med, args.date);
+    if (stopped) throw new ConvexError({ code: "ORDER_STOPPED", message: stopped });
+
+    // Rule 2.3b: the same scheduled dose can't be charted twice; changing it needs a correction reason
     const existing = await ctx.db
       .query("med_administrations")
       .withIndex("by_lead_and_date", (q) =>
@@ -341,12 +341,53 @@ export const recordAdministration = mutation({
         ),
       )
       .unique();
+    const correctionReason = args.correctionReason?.trim() || undefined;
+    const alreadyCharted = !!existing && existing.status !== "pending";
+    if (alreadyCharted && !correctionReason) {
+      throw new ConvexError({
+        code: "ALREADY_CHARTED",
+        message: `This dose is already charted as ${existing!.status}. Give a reason to correct it.`,
+        currentStatus: existing!.status,
+      });
+    }
+    if (alreadyCharted && correctionReason!.length < MIN_CORRECTION_REASON) {
+      throw new ConvexError({ code: "BAD_REQUEST", message: `Explain the correction in at least ${MIN_CORRECTION_REASON} characters.` });
+    }
+
+    // Old clients send no reason code; only enforce the eMAR rules when the Med Pass sends them
+    if (args.refusalReason !== undefined || lead.medAssistanceLevel) {
+      const blocker = doseBlocker({
+        level: lead.medAssistanceLevel, familyWaiverOnFile: !!lead.familyWaiverOnFile,
+        status: args.status, note: args.note,
+        refusalReason: args.status === "refused" ? args.refusalReason : undefined,
+      });
+      if (blocker) throw new ConvexError({ message: blocker, code: "BAD_REQUEST" });
+    }
+
+    // Rule 2.5: a controlled substance given needs a second staff witness who enters their own PIN.
+    // A wrong PIN is returned (not thrown) so the witness's failed-try count is kept; nothing is charted.
+    let witness: { witnessedBy: Id<"users">; witnessedByName: string } | null = null;
+    if (med.isControlled && args.status === "given") {
+      const check = await verifyWitness(ctx, user, lead, args.witnessId, args.witnessPin);
+      if (!check.ok) return check;
+      witness = { witnessedBy: check.witness._id, witnessedByName: check.witness.name ?? check.witness.email ?? "Staff" };
+    }
+
+    const refusal = args.status === "refused" ? { refusalReason: args.refusalReason, rnNotified: args.notifyRn || undefined } : { refusalReason: undefined, rnNotified: undefined };
+    if (args.status === "refused" && args.notifyRn) {
+      await notifyClinicalStaff(ctx, lead.locationId, {
+        title: `Medication refused: ${lead.firstName} ${lead.lastName}`,
+        body: `${med.name} ${med.dose} (${args.timeWindow}) refused: ${args.refusalReason ? REFUSAL_REASONS[args.refusalReason] : "no reason"}${args.note ? `. ${args.note}` : ""}`,
+        leadId: lead._id, roles: NURSE_ROLES,
+      });
+    }
 
     const now = new Date().toISOString();
     // Keep the on-hand supply count in sync with doses actually given
     const wasGiven = existing?.status === "given";
     const isGiven = args.status === "given";
     if (wasGiven !== isGiven) await adjustSupply(ctx, args.medicationId, isGiven ? -1 : 1);
+    const witnessFields = witness ?? { witnessedBy: undefined, witnessedByName: undefined };
     if (existing) {
       // Re-recording a PRN dose resets its effectiveness follow-up
       const resetFollowUp = existing.status !== args.status
@@ -355,21 +396,22 @@ export const recordAdministration = mutation({
       await ctx.db.patch(existing._id, {
         ...resetFollowUp,
         ...refusal,
+        ...witnessFields,
         status: args.status,
         note: args.note,
         prnReason: args.prnReason,
         administeredAt: args.status === "given" ? now : undefined,
         administeredBy: user._id,
+        correctionReason: alreadyCharted ? correctionReason : undefined,
       });
       // Changing a charted dose is a MAR correction surveyors expect to see
-      if (existing.status !== args.status) {
-        const med = await ctx.db.get(args.medicationId);
+      if (alreadyCharted) {
         await logAction(ctx, {
           action: "mar.correction", resourceType: "medication", resourceId: existing._id,
-          resourceLabel: med ? `${med.name} ${med.dose}` : undefined,
-          description: `Changed ${args.date} ${args.timeWindow} dose from ${existing.status} to ${args.status}`,
+          resourceLabel: `${med.name} ${med.dose}`,
+          description: `Corrected ${args.date} ${args.timeWindow} dose from ${existing.status} to ${args.status}: ${correctionReason!.slice(0, 300)}`,
           before: { status: existing.status, administeredAt: existing.administeredAt ?? null, note: existing.note ?? null },
-          after: { status: args.status, note: args.note ?? null },
+          after: { status: args.status, note: args.note ?? null, reason: correctionReason!.slice(0, 500) },
           leadId: args.leadId,
         });
       }
@@ -383,10 +425,32 @@ export const recordAdministration = mutation({
         note: args.note,
         prnReason: args.prnReason,
         ...refusal,
+        ...(witness ?? {}),
         administeredAt: args.status === "given" ? now : undefined,
         administeredBy: user._id,
       });
     }
+    if (witness) {
+      await logAction(ctx, {
+        action: "mar.controlled_given", resourceType: "medication", resourceId: med._id,
+        resourceLabel: `${med.name} ${med.dose}`,
+        description: `Controlled dose ${args.date} ${args.timeWindow} given by ${user.name ?? "staff"}, witnessed by ${witness.witnessedByName}`,
+        after: { givenBy: user._id, witnessedBy: witness.witnessedBy }, leadId: args.leadId,
+      });
+    }
+    return { ok: true };
+  },
+});
+
+/** Staff at this resident's community who can witness a controlled dose (never the person asking). */
+export const witnessOptions = query({
+  args: { leadId: v.id("leads") },
+  handler: async (ctx, args) => {
+    const user = await staffWithSession(ctx);
+    if (!user) return [];
+    const lead = await residentFor(ctx, user, args.leadId);
+    if (!lead) return [];
+    return witnessCandidates(ctx, user, lead);
   },
 });
 

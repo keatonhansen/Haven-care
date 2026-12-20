@@ -60,7 +60,7 @@ describe("audit trail", () => {
     const { t, nurse, leadA, medA } = await setup();
     const dose = { medicationId: medA, leadId: leadA, date: "2026-10-02", timeWindow: "morning" };
     await nurse.mutation(api.medications.recordAdministration, { ...dose, status: "given" });
-    await nurse.mutation(api.medications.recordAdministration, { ...dose, status: "refused" });
+    await nurse.mutation(api.medications.recordAdministration, { ...dose, status: "refused", correctionReason: "Charted on the wrong resident" });
     await nurse.mutation(api.medications.updateMedication, { id: medA, dose: "20 mg" });
 
     const logs = await t.run((ctx) => ctx.db.query("audit_logs").collect());

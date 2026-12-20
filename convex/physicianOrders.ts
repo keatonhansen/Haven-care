@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel.d.ts";
 import { getCurrentUser, canAccessLocation } from "./locationScope.ts";
 import { queueCosign } from "./medOversight.ts";
 import { can } from "./permissionGuard.ts";
+import { checkAllergy } from "./medRules.ts";
 
 export const routeValidator = v.union(
   v.literal("oral"),
@@ -157,16 +158,20 @@ export const createStaffOrder = mutation({
     instructions: v.optional(v.string()),
     quantity: v.optional(v.string()),
     refills: v.optional(v.number()),
+    // Rule 2.6: required (nurse/admin only) when the drug matches one of the resident's allergies
+    allergyOverrideReason: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { allergyOverrideReason, ...args }) => {
     const user = await requireClinicalUser(ctx);
     const lead = await ctx.db.get(args.leadId);
     if (!lead || !canAccessLocation(user, lead.locationId)) {
       throw new ConvexError({ message: "Resident not found", code: "NOT_FOUND" });
     }
     const now = new Date().toISOString();
+    const overrideReason = await checkAllergy(ctx, user, lead, args.medicationName, allergyOverrideReason);
     return ctx.db.insert("physician_orders", {
       ...args,
+      ...(overrideReason ? { allergyOverride: { leadId: lead._id, reason: overrideReason, by: user._id, at: now } } : {}),
       source: "staff",
       residentFirstName: lead.firstName,
       residentLastName: lead.lastName,
@@ -223,6 +228,8 @@ export const markDelivered = mutation({
     timeWindows: v.array(v.string()),
     // Doses on hand from this delivery; enables low-supply refill tracking
     dosesSupplied: v.optional(v.number()),
+    // Rule 2.6: needed when the drug matches a resident allergy and nobody overrode it when the order was entered
+    allergyOverrideReason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await requireClinicalUser(ctx);
@@ -260,6 +267,11 @@ export const markDelivered = mutation({
 
     if (order.type === "scheduled" && args.timeWindows.length === 0) {
       throw new ConvexError({ message: "Pick at least one administration time", code: "BAD_REQUEST" });
+    }
+    // A physician-portal order, or one re-matched to another resident, is checked against allergies here,
+    // before it goes on the eMAR. An override given when staff entered the order for this resident still stands.
+    if (lead && order.allergyOverride?.leadId !== lead._id) {
+      await checkAllergy(ctx, user, lead, order.medicationName, args.allergyOverrideReason, order._id);
     }
     const medicationId = await ctx.db.insert("medications", {
       leadId: order.leadId,

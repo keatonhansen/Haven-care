@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Input } from "@/components/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { cn } from "@/lib/utils.ts";
 import NameAvatar from "@/components/name-avatar.tsx";
@@ -93,7 +94,11 @@ type AdminTarget = {
   isPrn: boolean;
   assistLevel?: MedAssistLevel;
   waiverOnFile: boolean;
+  isControlled: boolean;
 };
+
+/** Must match MIN_CORRECTION_REASON in convex/medRulesLogic.ts */
+const MIN_CORRECTION_REASON = 10;
 
 function AdminDialog({
   target,
@@ -110,6 +115,14 @@ function AdminDialog({
   const [refusal, setRefusal] = useState<RefusalReason | undefined>(target.currentRefusal);
   const [notifyRn, setNotifyRn] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Rule 2.5: a controlled substance marked given needs a second staff member's PIN
+  const [witnessId, setWitnessId] = useState<Id<"users"> | undefined>();
+  const [witnessPin, setWitnessPin] = useState("");
+  // Rule 2.3: changing an already charted dose needs a reason
+  const [correctionReason, setCorrectionReason] = useState("");
+  const isCorrection = !!target.currentStatus;
+  const needsWitness = target.isControlled && status === "given";
+  const witnesses = useQuery(api.medications.witnessOptions, needsWitness ? { leadId: target.leadId } : "skip");
 
   const record = useMutation(api.medications.recordAdministration);
   const undo = useMutation(api.medications.undoAdministration);
@@ -128,9 +141,17 @@ function AdminDialog({
       toast.error(blocker);
       return;
     }
+    if (needsWitness && (!witnessId || !/^\d{4}$/.test(witnessPin))) {
+      toast.error("Controlled substance: pick a witness and have them enter their 4-digit PIN");
+      return;
+    }
+    if (isCorrection && correctionReason.trim().length < MIN_CORRECTION_REASON) {
+      toast.error(`This dose is already charted. Explain the correction in at least ${MIN_CORRECTION_REASON} characters.`);
+      return;
+    }
     setSaving(true);
     try {
-      await record({
+      const res = await record({
         medicationId: target.medicationId,
         leadId: target.leadId,
         date: target.date,
@@ -140,7 +161,16 @@ function AdminDialog({
         prnReason: prnReason.trim() || undefined,
         refusalReason: status === "refused" ? refusal : undefined,
         notifyRn: status === "refused" ? notifyRn : undefined,
+        correctionReason: isCorrection ? correctionReason.trim() : undefined,
+        witnessId: needsWitness ? witnessId : undefined,
+        witnessPin: needsWitness ? witnessPin : undefined,
       });
+      if (res && !res.ok) {
+        // Wrong witness PIN: nothing was charted; keep the dialog open for another try
+        toast.error(res.message);
+        setWitnessPin("");
+        return;
+      }
       toast.success(`Recorded as ${status === "given" ? givenLabel(target.assistLevel) : STATUS_CONFIG[status].label}`);
       onClose();
     } catch (err) {
@@ -246,6 +276,46 @@ function AdminDialog({
               rows={2}
             />
           </div>
+
+          {needsWitness && (
+            <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+              <Label className="flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" />Witness required (controlled substance) *</Label>
+              <Select value={witnessId ?? ""} onValueChange={(v) => setWitnessId(v as Id<"users">)}>
+                <SelectTrigger className="cursor-pointer">
+                  <SelectValue placeholder={witnesses === undefined ? "Loading..." : witnesses.length ? "Pick the witnessing staff member" : "No eligible witness on file"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {(witnesses ?? []).map((w) => (
+                    <SelectItem key={w._id} value={w._id} disabled={!w.hasPin}>
+                      {w.name}{w.hasPin ? "" : " (needs a station PIN)"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={4}
+                value={witnessPin}
+                onChange={(e) => setWitnessPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                placeholder="Witness enters their 4-digit PIN"
+                aria-label="Witness PIN"
+              />
+            </div>
+          )}
+
+          {isCorrection && (
+            <div className="space-y-1.5">
+              <Label>Correction reason *</Label>
+              <Textarea
+                value={correctionReason}
+                onChange={(e) => setCorrectionReason(e.target.value)}
+                placeholder="Why is this charted dose being changed?"
+                rows={2}
+              />
+            </div>
+          )}
 
           <div className="flex gap-2 pt-1">
             <Button variant="ghost" size="sm" onClick={onReportError} disabled={saving} className="cursor-pointer">
@@ -479,6 +549,7 @@ function ResidentMedCard({
                         isPrn: med.type === "prn",
                         assistLevel: (alert?.level ?? undefined) as MedAssistLevel | undefined,
                         waiverOnFile: !!alert?.waiverOnFile,
+                        isControlled: !!med.isControlled,
                       })
                     }
                     className={cn(

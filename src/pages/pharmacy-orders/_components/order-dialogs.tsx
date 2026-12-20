@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from "@/lib/utils.ts";
 import { REFILL_THRESHOLD, TIME_WINDOW_OPTIONS, errorMessage, parseDoseCount, suggestTimeWindows } from "@/lib/physician-orders.ts";
 import type { QueueOrder } from "./order-card.tsx";
+import { useAllergyOverride } from "@/components/allergy-override.tsx";
 
 type DialogProps = { order: QueueOrder | null; onClose: () => void };
 
@@ -98,6 +99,7 @@ export function MatchResidentDialog({ order, onClose }: DialogProps) {
 
 export function DeliverDialog({ order, onClose }: DialogProps) {
   const markDelivered = useMutation(api.physicianOrders.markDelivered);
+  const allergy = useAllergyOverride();
   const [windows, setWindows] = useState<string[] | null>(null);
   const [doses, setDoses] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -117,11 +119,17 @@ export function DeliverDialog({ order, onClose }: DialogProps) {
     if (!order || dosesInvalid) return;
     setSaving(true);
     try {
-      await markDelivered({ id: order._id, timeWindows: needsWindows ? current : [], dosesSupplied: dosesNum });
-      toast.success(isRefill
-        ? `${order.medicationName} restocked for ${order.residentName ?? "the resident"}`
-        : `${order.medicationName} is now live on ${order.residentName ?? "the resident"}'s eMAR`);
-      close();
+      await allergy.guard(
+        async (allergyOverrideReason) => {
+          await markDelivered({ id: order._id, timeWindows: needsWindows ? current : [], dosesSupplied: dosesNum, allergyOverrideReason });
+        },
+        () => {
+          toast.success(isRefill
+            ? `${order.medicationName} restocked for ${order.residentName ?? "the resident"}`
+            : `${order.medicationName} is now live on ${order.residentName ?? "the resident"}'s eMAR`);
+          close();
+        },
+      );
     } catch (err) {
       toast.error(errorMessage(err, "Could not mark delivered"));
     } finally {
@@ -130,6 +138,8 @@ export function DeliverDialog({ order, onClose }: DialogProps) {
   };
 
   return (
+    <>
+    {allergy.dialog}
     <Dialog open={!!order} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
@@ -171,6 +181,7 @@ export function DeliverDialog({ order, onClose }: DialogProps) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 
