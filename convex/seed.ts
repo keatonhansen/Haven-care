@@ -94,7 +94,7 @@ export const run = internalMutation({
   handler: async (ctx) => {
     if (await ctx.db.query("communities").first()) throw new Error("Already seeded. Seed only an empty deployment.");
     const timezone = "America/Denver";
-    const communityId = await ctx.db.insert("communities", { name: "The Abbington (fake data)", timezone });
+    const communityId = await ctx.db.insert("communities", { name: "The Abbington, St. George, UT", timezone });
     // A second community so break-glass and cross-community rules can be tried.
     const otherId = await ctx.db.insert("communities", { name: "Red Cliffs Lodge (fake data)", timezone });
     // A no-login "seed" user owns the starting orders.

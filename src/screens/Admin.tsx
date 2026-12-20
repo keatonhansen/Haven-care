@@ -28,7 +28,14 @@ export function AuditScreen() {
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [userId, setUserId] = useState("");
+  const [residentId, setResidentId] = useState("");
+  const caps = useQuery(api.staff.myCapabilities, { sessionId });
+  const staff = useQuery(api.staff.list, caps?.includes("staff.manage") ? { sessionId } : "skip");
+  const residents = useQuery(api.residents.list, { sessionId });
   const filters = {
+    userId: (userId || undefined) as Id<"users"> | undefined,
+    residentId: (residentId || undefined) as Id<"residents"> | undefined,
     action: (action || undefined) as (typeof ACTIONS)[number] | undefined,
     flaggedOnly: flaggedOnly || undefined,
     from: from ? new Date(`${from}T00:00:00`).getTime() : undefined,
@@ -58,6 +65,22 @@ export function AuditScreen() {
         <label className="field inline">Action
           <select value={action} onChange={(e) => setAction(e.target.value)}>
             <option value="">All</option>{ACTIONS.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}
+          </select>
+        </label>
+        {staff && (
+          <label className="field inline">Staff
+            <select value={userId} onChange={(e) => setUserId(e.target.value)}>
+              <option value="">Everyone</option>
+              {staff.map((u: { _id: string; name: string }) => <option key={u._id} value={u._id}>{u.name}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="field inline">Resident
+          <select value={residentId} onChange={(e) => setResidentId(e.target.value)}>
+            <option value="">All</option>
+            {(residents ?? []).map((r: { _id: string; firstName: string; lastName: string; room: string }) => (
+              <option key={r._id} value={r._id}>{r.lastName}, {r.firstName} ({r.room})</option>
+            ))}
           </select>
         </label>
         <label className="field inline">From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
