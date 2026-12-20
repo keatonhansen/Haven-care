@@ -169,3 +169,4 @@ dd { margin: 0; }
   .mar-table .med { position: static; min-width: 10rem; }
   @page :first { margin-top: 10mm; }
 }
+.open-doses { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border: 1px solid var(--warn); }

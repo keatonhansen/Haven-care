@@ -16,15 +16,27 @@ const SHIFT_LABEL: Record<Shift, string> = { day: "Day (6a-2p)", evening: "Eveni
 type DoseStatus = "due" | "late" | "missed" | "given" | "refused" | "held";
 const STATUS_LABEL: Record<DoseStatus, string> = { due: "Due", late: "Late", missed: "Missed", given: "Given", refused: "Refused", held: "Held" };
 
-function currentShift(d = new Date()): { date: string; shift: Shift } {
-  const h = d.getHours();
-  if (h >= 6 && h < 14) return { date: d.toLocaleDateString("en-CA"), shift: "day" };
-  if (h >= 14 && h < 22) return { date: d.toLocaleDateString("en-CA"), shift: "evening" };
-  // Before 6am belongs to the night shift that started yesterday.
-  const start = h < 6 ? new Date(d.getTime() - 24 * 3600_000) : d;
-  return { date: start.toLocaleDateString("en-CA"), shift: "night" };
+// Shifts and times are the community's local time, whatever clock the device is set to.
+const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+function localDateHour(ms: number, tz: string) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+    .formatToParts(ms).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
-const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function currentShift(tz: string, now = Date.now()): { date: string; shift: Shift } {
+  const { date, hour } = localDateHour(now, tz);
+  if (hour >= 6 && hour < 14) return { date, shift: "day" };
+  if (hour >= 14 && hour < 22) return { date, shift: "evening" };
+  // Before 6am belongs to the night shift that started yesterday.
+  return { date: hour < 6 ? localDateHour(now - 24 * 3600_000, tz).date : date, shift: "night" };
+}
+function previousShift(date: string, shift: Shift): { date: string; shift: Shift } {
+  if (shift === "evening") return { date, shift: "day" };
+  if (shift === "night") return { date, shift: "evening" };
+  const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
+  return { date: d.toISOString().slice(0, 10), shift: "night" };
+}
+const fmtTime = (ms: number, tz: string) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz });
 
 function useNow(everyMs = 30_000) {
   const [now, setNow] = useState(Date.now());
@@ -47,10 +59,22 @@ type Recording =
   | { kind: "followUp"; row: Row; f: FollowUp };
 
 export function MedPassScreen() {
-  const { sessionId } = useSession();
-  const [{ date, shift }, setPick] = useState(currentShift);
+  const { sessionId, user } = useSession();
+  // Corporate staff aren't tied to one community, so they choose which med pass to look at.
+  const communities = useQuery(api.staff.communities, user.role === "corporate" ? { sessionId } : "skip");
+  const [communityId, setCommunityId] = useState<Id<"communities"> | null>(null);
+  const cid = user.role === "corporate" ? communityId ?? communities?.[0]?._id ?? null : undefined;
+  // null = follow the current shift. The community's time zone arrives with the first answer.
+  const [pick, setPick] = useState<{ date: string; shift: Shift } | null>(null);
+  const [tz, setTz] = useState(browserTz);
+  const { date, shift } = pick ?? currentShift(tz);
   const [filter, setFilter] = useState("");
-  const data = useQuery(api.meds.medPass, { sessionId, date, shift });
+  const data = useQuery(api.meds.medPass, cid === null ? "skip" : { sessionId, date, shift, communityId: cid });
+  // Following the current shift: flag doses from the shift before that are still open (late, not yet missed).
+  const prev = pick === null ? previousShift(date, shift) : null;
+  const prevData = useQuery(api.meds.medPass, prev && cid !== null ? { sessionId, ...prev, communityId: cid } : "skip");
+  const prevOpen = prevData ? prevData.totals.due + prevData.totals.late : 0;
+  useEffect(() => { if (data?.timezone && data.timezone !== tz) setTz(data.timezone); }, [data?.timezone, tz]);
   const now = useNow();
   const [recording, setRecording] = useState<Recording | null>(null);
 
@@ -67,6 +91,13 @@ export function MedPassScreen() {
         <h1>Med pass{data ? ` · ${data.community}` : ""}</h1>
       </div>
       <div className="toolbar">
+        {user.role === "corporate" && (
+          <label className="field inline">Community
+            <select value={cid ?? ""} onChange={(e) => setCommunityId(e.target.value as Id<"communities">)}>
+              {(communities ?? []).map((c: { _id: Id<"communities">; name: string }) => <option key={c._id} value={c._id}>{c.name}</option>)}
+            </select>
+          </label>
+        )}
         <label className="field inline">Date<input type="date" value={date} onChange={(e) => setPick({ date: e.target.value, shift })} /></label>
         <label className="field inline">Shift
           <select value={shift} onChange={(e) => setPick({ date, shift: e.target.value as Shift })}>
@@ -74,10 +105,16 @@ export function MedPassScreen() {
           </select>
         </label>
         <label className="field inline">Find<input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Name or room" /></label>
-        <button className="btn" onClick={() => setPick(currentShift())}>Current shift</button>
+        <button className="btn" onClick={() => setPick(null)}>Current shift</button>
       </div>
 
-      {data === undefined ? <p className="muted">Loading…</p> : (
+      {prev && prevOpen > 0 && (
+        <div className="banner notice open-doses" role="status">
+          <span>{prevOpen} {prevOpen === 1 ? "dose" : "doses"} from the {SHIFT_LABEL[prev.shift].split(" ")[0].toLowerCase()} shift {prevOpen === 1 ? "is" : "are"} still open.</span>
+          <button className="btn small" onClick={() => setPick(prev)}>Show them</button>
+        </div>
+      )}
+      {cid === null ? <p className="muted">{communities?.length === 0 ? "No communities yet." : "Loading…"}</p> : data === undefined ? <p className="muted">Loading…</p> : (
         <>
           <div className="totals" aria-label="Shift totals">
             <Stat label="Due" n={count("due")} />
@@ -100,7 +137,7 @@ export function MedPassScreen() {
 
               {r.followUps.map((f) => (
                 <div key={f.adminId} className={`followup ${now > f.dueBy ? "overdue" : ""}`}>
-                  <span>PRN {f.drug} given {fmtTime(f.givenAt)}. Follow-up {now > f.dueBy ? "overdue since" : "due by"} {fmtTime(f.dueBy)}.</span>
+                  <span>PRN {f.drug} given {fmtTime(f.givenAt, tz)}. Follow-up {now > f.dueBy ? "overdue since" : "due by"} {fmtTime(f.dueBy, tz)}.</span>
                   <button className="btn small" onClick={() => setRecording({ kind: "followUp", row: r, f })}>Record follow-up</button>
                 </div>
               ))}
@@ -114,7 +151,7 @@ export function MedPassScreen() {
                       const canRecord = !d.recorded && now >= d.dueAt - EARLY_LIMIT_MS;
                       return (
                         <tr key={d.slot + d.orderId}>
-                          <td>{fmtTime(d.dueAt)}</td>
+                          <td>{fmtTime(d.dueAt, tz)}</td>
                           <td>
                             <strong>{d.drug} {d.strength}</strong> {d.dose} {d.route}
                             {d.controlled && <span className="tag">Controlled</span>}
@@ -122,7 +159,7 @@ export function MedPassScreen() {
                           </td>
                           <td>
                             <span className={`pill ${s}`}>{STATUS_LABEL[s]}</span>
-                            {d.recorded && <div className="muted small">{d.recorded.by}, {fmtTime(d.recorded.at)}{d.recorded.witness ? `, witness ${d.recorded.witness}` : ""}{d.recorded.reason ? `: ${d.recorded.reason}` : ""}</div>}
+                            {d.recorded && <div className="muted small">{d.recorded.by}, {fmtTime(d.recorded.at, tz)}{d.recorded.witness ? `, witness ${d.recorded.witness}` : ""}{d.recorded.reason ? `: ${d.recorded.reason}` : ""}</div>}
                           </td>
                           <td className="actions">
                             {canRecord ? (
@@ -131,7 +168,7 @@ export function MedPassScreen() {
                                 <button className="btn small" onClick={() => setRecording({ kind: "dose", row: r, dose: d, status: "refused" })}>Refused</button>
                                 <button className="btn small" onClick={() => setRecording({ kind: "dose", row: r, dose: d, status: "held" })}>Held</button>
                               </>
-                            ) : !d.recorded && <span className="muted small">Opens {fmtTime(d.dueAt - EARLY_LIMIT_MS)}</span>}
+                            ) : !d.recorded && <span className="muted small">Opens {fmtTime(d.dueAt - EARLY_LIMIT_MS, tz)}</span>}
                           </td>
                         </tr>
                       );

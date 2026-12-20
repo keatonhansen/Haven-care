@@ -219,7 +219,7 @@ export const medPass = query({
     const all = rows.flatMap((r) => r.doses);
     const count = (s: DoseStatus) => all.filter((d) => d.status === s).length;
     return {
-      community: community.name, date, shift, now,
+      community: community.name, timezone: community.timezone, date, shift, now,
       totals: { doses: all.length, due: count("due"), late: count("late"), missed: count("missed"), given: count("given"), refused: count("refused"), held: count("held"), followUpsOverdue: rows.flatMap((r) => r.followUps).filter((f) => f.overdue).length },
       rows,
     };

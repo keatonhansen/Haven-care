@@ -10,7 +10,10 @@
     "build": "tsc -p tsconfig.app.json --noEmit && vite build",
     "typecheck": "tsc -p convex/tsconfig.json --noEmit && tsc -p tsconfig.app.json --noEmit",
     "test": "vitest run",
-    "seed": "convex run seed:run"
+    "seed": "convex run seed:run",
+    "harness": "npm-run-all --parallel harness:server harness:ui",
+    "harness:server": "vitest run -c tests/harness/vitest.harness.config.ts",
+    "harness:ui": "vite -c tests/harness/vite.harness.config.ts"
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",

@@ -54,6 +54,10 @@ npm test                # 37 backend tests (convex-test): security, residents, e
 npm run typecheck
 ```
 
+### Click through the app with no Convex account
+
+`npm run harness` runs the real backend functions in memory (convex-test) behind a small local server, and serves the real React app at http://localhost:5199 with a stand-in Convex client. Pick who you are with `?as=`: `admin`, `nurse`, `medtech`, `medtech2`, `caregiver`, `sales`, `corporate`, or `newbie` (signed up, no role yet). Two-step sign-in still applies: get a code from http://127.0.0.1:3211/totp?as=admin, and invite codes from http://127.0.0.1:3211/codes. Data is fake and resets when you stop it. It's for trying screens, not a substitute for the real `npx convex dev`.
+
 ## Known limits (honest list)
 
 - Convex doesn't give functions the caller's IP address, so the audit log has no IP.
@@ -61,6 +65,8 @@ npm run typecheck
 - Printing with Ctrl+P instead of the Print button can't be detected or logged.
 - Viewing the med pass screen is not logged per resident (recording a dose is).
 - Allergy check matches drug names only; no drug-class cross-reactivity (e.g. penicillin vs amoxicillin).
+- Missed doses (over 4 h late) can still be recorded as given; the record keeps the late flag, but there's no extra confirmation.
+- The new-order start date and audit log times use the device's time zone, not the community's.
 - Changing a staff override doesn't count as activity for the idle timer (minor).
 - The frontend was typechecked against stand-in generated types. The first `npx convex dev` produces the real ones; run `npm run typecheck` then and fix anything it reports.
 - Not reviewed for HIPAA. No BAA with Convex or your host is in place.
