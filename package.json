@@ -1,0 +1,34 @@
+{
+  "name": "haven-care",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm-run-all --parallel dev:backend dev:frontend",
+    "dev:backend": "convex dev",
+    "dev:frontend": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -p convex/tsconfig.json --noEmit && tsc -p tsconfig.app.json --noEmit",
+    "test": "vitest run",
+    "seed": "convex run seed:run"
+  },
+  "dependencies": {
+    "@convex-dev/auth": "^2.1.0",
+    "convex": "^1.52.0",
+    "otpauth": "^9.6.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "convex-test": "^0.0.76",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.2.0"
+  }
+}
