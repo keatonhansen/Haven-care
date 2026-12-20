@@ -5,7 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api.js";
 import type { Doc } from "@/convex/_generated/dataModel.d.ts";
-import { maskedValue, normalizeSsn, primaryDiagnosis } from "@/convex/securityLogic.ts";
+import { normalizeSsn, phiHints } from "@/convex/securityLogic.ts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -55,8 +55,8 @@ export default function SensitiveIdentifiersCard({ lead }: { lead: Doc<"leads"> 
 
   const rows = [
     { key: "ssn", label: "Social Security number", node: <SensitiveValue leadId={lead._id} field="ssn" hasValue={status.hasSsn} /> },
-    { key: "dob", label: "Date of birth", node: <SensitiveValue leadId={lead._id} field="dob" hasValue={!!lead.dateOfBirth} masked={maskedValue("dob", lead.dateOfBirth)} asDate /> },
-    { key: "dx", label: "Primary diagnosis", node: <SensitiveValue leadId={lead._id} field="diagnosis" hasValue={!!primaryDiagnosis(lead.diagnoses)} /> },
+    { key: "dob", label: "Date of birth", node: <SensitiveValue leadId={lead._id} field="dob" hasValue={!!phiHints(lead).dobMasked} masked={phiHints(lead).dobMasked} asDate /> },
+    { key: "dx", label: "Primary diagnosis", node: <SensitiveValue leadId={lead._id} field="diagnosis" hasValue={phiHints(lead).hasPrimaryDiagnosis} /> },
   ];
 
   return (

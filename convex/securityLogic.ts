@@ -148,3 +148,26 @@ export function dayRangeMs(from: string | undefined, to: string | undefined, tzO
     endMs: valid(to) ? at(to) + 86_400_000 - 1 : undefined,
   };
 }
+
+// ── Hidden-until-clicked fields on the resident record ─────────────────────
+
+/** What the browser may know about DOB and diagnoses before anyone clicks Show. */
+export type LeadPhiHints = { dobMasked: string | null; hasDiagnoses: boolean; hasPrimaryDiagnosis: boolean };
+
+/**
+ * A resident record with date of birth and diagnoses removed. Only `security.revealField`
+ * sends those values to the browser, and every reveal is logged.
+ */
+export function redactLeadPhi<L extends { dateOfBirth?: string; diagnoses?: string }>(lead: L) {
+  const { dateOfBirth, diagnoses, ...rest } = lead;
+  const phi: LeadPhiHints = {
+    dobMasked: maskedValue("dob", dateOfBirth),
+    hasDiagnoses: !!diagnoses?.trim(),
+    hasPrimaryDiagnosis: !!primaryDiagnosis(diagnoses),
+  };
+  return { ...rest, dateOfBirth: undefined as string | undefined, diagnoses: undefined as string | undefined, phi };
+}
+
+/** Reads the hints off a record that came from `leads.get` / `leads.list`. */
+export const phiHints = (lead: object): LeadPhiHints =>
+  (lead as { phi?: LeadPhiHints }).phi ?? { dobMasked: null, hasDiagnoses: false, hasPrimaryDiagnosis: false };

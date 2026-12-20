@@ -9,6 +9,7 @@ import { placeInRoom, startTurnover } from "./rooms.ts";
 import { requireUsableAgency } from "./placementAgencies.ts";
 import { activeBreakGlass } from "./securityAccess.ts";
 import { activeSessionFor } from "./staffSessions.ts";
+import { redactLeadPhi } from "./securityLogic.ts";
 
 async function getUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -156,7 +157,8 @@ export const list = query({
       results = await ctx.db.query("leads").collect();
     }
 
-    return args.includeLost ? results : results.filter((l) => !l.lostAt);
+    // Date of birth and diagnoses never go to the browser in lists; see security.revealField
+    return (args.includeLost ? results : results.filter((l) => !l.lostAt)).map(redactLeadPhi);
   },
 });
 
@@ -193,7 +195,8 @@ export const get = query({
       };
     }
 
-    return lead;
+    // Date of birth and diagnoses stay hidden until someone clicks Show (security.revealField logs it)
+    return redactLeadPhi(lead);
   },
 });
 
@@ -295,8 +298,9 @@ export const update = mutation({
       resourceId: id,
       resourceLabel: before ? `${before.firstName} ${before.lastName}` : undefined,
       description: `Updated resident profile (${Object.keys(rest).join(", ")})`,
-      before: before ? (({ _id, _creationTime, createdBy, ...b }) => b)(before) : undefined,
-      after: rest as Record<string, unknown>,
+      // The audit trail notes that DOB/diagnoses changed without copying the values into it
+      before: before ? (({ _id, _creationTime, createdBy, dateOfBirth, diagnoses, ...b }) => ({ ...b, ...(dateOfBirth ? { dateOfBirth: "(hidden)" } : {}), ...(diagnoses ? { diagnoses: "(hidden)" } : {}) }))(before) : undefined,
+      after: ({ ...rest, ...(rest.dateOfBirth !== undefined ? { dateOfBirth: "(hidden)" } : {}) }) as Record<string, unknown>,
       leadId: id,
     });
   },
@@ -465,6 +469,7 @@ export const needsFollowUp = query({
 
     return candidates
       .filter((l) => l.nextFollowUpDate && l.nextFollowUpDate <= today && !l.lostAt && l.stage !== "moved_in" && l.stage !== "moved_out")
-      .sort((a, b) => (a.nextFollowUpDate ?? "").localeCompare(b.nextFollowUpDate ?? ""));
+      .sort((a, b) => (a.nextFollowUpDate ?? "").localeCompare(b.nextFollowUpDate ?? ""))
+      .map(redactLeadPhi);
   },
 });

@@ -15,6 +15,7 @@ import CarePartnersCard from "./care-partners-card.tsx";
 import EditActions from "./edit-actions.tsx";
 import { NotRecordedChip } from "@/components/safety-chips.tsx";
 import SensitiveValue from "@/components/sensitive-value.tsx";
+import { phiHints } from "@/convex/securityLogic.ts";
 import { useSectionEditor } from "../_hooks/use-section-editor.ts";
 
 type Lead = Doc<"leads">;
@@ -45,8 +46,15 @@ export default function MedicalTab({ lead }: { lead: Lead }) {
   const editor = useSectionEditor<Form>({
     key: "medical",
     load: () => Object.fromEntries(KEYS.map((k) => [k, lead[k] ?? ""])) as Form,
-    // Blank boxes clear the field rather than saving an empty string
-    save: (form) => updateMedical({ leadId: lead._id, ...Object.fromEntries(KEYS.map((k) => [k, form[k].trim() || undefined])) }),
+    // Blank boxes clear the field rather than saving an empty string.
+    // Diagnoses never reach the browser (they are hidden PHI), so a blank diagnoses box means "keep what's on file".
+    save: (form) =>
+      updateMedical({
+        leadId: lead._id,
+        ...Object.fromEntries(
+          KEYS.filter((k) => !(k === "diagnoses" && !form[k].trim() && phiHints(lead).hasDiagnoses)).map((k) => [k, form[k].trim() || undefined]),
+        ),
+      }),
     successMessage: "Medical information saved",
   });
 
@@ -55,7 +63,7 @@ export default function MedicalTab({ lead }: { lead: Lead }) {
       <Label htmlFor={editor.editing ? `medical-${f.key}` : undefined} className="text-xs text-muted-foreground">{f.label}</Label>
       {editor.form ? (
         f.long ? (
-          <Textarea id={`medical-${f.key}`} rows={3} value={editor.form[f.key]} placeholder={f.placeholder} onChange={(e) => editor.set(f.key, e.target.value)} />
+          <Textarea id={`medical-${f.key}`} rows={3} value={editor.form[f.key]} placeholder={f.key === "diagnoses" && phiHints(lead).hasDiagnoses ? "Hidden. Leave blank to keep the one on file, or enter a new one." : f.placeholder} onChange={(e) => editor.set(f.key, e.target.value)} />
         ) : (
           <Input id={`medical-${f.key}`} value={editor.form[f.key]} placeholder={f.placeholder} onChange={(e) => editor.set(f.key, e.target.value)} />
         )
@@ -63,7 +71,7 @@ export default function MedicalTab({ lead }: { lead: Lead }) {
         <div><AllergyValue raw={lead.allergies} /></div>
       ) : f.key === "diagnoses" ? (
         // Diagnoses stay hidden until asked for; each look is audited
-        <SensitiveValue leadId={lead._id} field="diagnosis" hasValue={!!lead.diagnoses?.trim()} className="flex" />
+        <SensitiveValue leadId={lead._id} field="diagnosis" hasValue={phiHints(lead).hasDiagnoses} className="flex" />
       ) : (
         <p className="text-sm whitespace-pre-wrap">{lead[f.key] || <span className="text-muted-foreground">Not recorded</span>}</p>
       )}

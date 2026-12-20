@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
 import { cn } from "@/lib/utils.ts";
-import { maskedValue, type PhiField } from "@/convex/securityLogic.ts";
+import { phiHints, type PhiField } from "@/convex/securityLogic.ts";
 import SensitiveValue from "@/components/sensitive-value.tsx";
 import { useSectionEditor } from "../_hooks/use-section-editor.ts";
 import { textValues, toTextPatch, type TextKey } from "../_lib/editable-lead.ts";
@@ -39,10 +39,17 @@ type Props = {
 export default function FieldsSection({ lead, sectionKey, title, icon: Icon, fields, emptyText = "Not recorded" }: Props) {
   const updateLead = useMutation(api.leads.update);
   const keys = fields.map((f) => f.key);
+  const hints = phiHints(lead);
+  const hasSensitive = (field: PhiField) => (field === "dob" ? !!hints.dobMasked : field === "diagnosis" ? hints.hasDiagnoses : true);
   const editor = useSectionEditor({
     key: sectionKey,
     load: () => textValues(lead, keys),
-    save: (form) => updateLead({ id: lead._id, ...toTextPatch(form) }),
+    // Hidden fields arrive blank (the server never sends them); blank means "keep what's on file"
+    save: (form) => {
+      const patch: Record<string, string> = toTextPatch(form);
+      for (const f of fields) if (f.sensitive && !patch[f.key]) delete patch[f.key];
+      return updateLead({ id: lead._id, ...patch });
+    },
     successMessage: `${title} saved`,
   });
 
@@ -76,11 +83,16 @@ export default function FieldsSection({ lead, sectionKey, title, icon: Icon, fie
                 f.type === "textarea" ? (
                   <Textarea id={id} rows={6} value={editor.form[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => editor.set(f.key, e.target.value)} />
                 ) : (
-                  <Input id={id} type={f.type ?? "text"} value={editor.form[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => editor.set(f.key, e.target.value)} />
+                  <>
+                    <Input id={id} type={f.type ?? "text"} value={editor.form[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => editor.set(f.key, e.target.value)} />
+                    {f.sensitive && !editor.form[f.key] && hasSensitive(f.sensitive) && (
+                      <p className="text-xs text-muted-foreground">Hidden. Leave blank to keep the one on file, or enter a new one.</p>
+                    )}
+                  </>
                 )
               ) : f.sensitive ? (
-                <SensitiveValue leadId={lead._id} field={f.sensitive} hasValue={!!saved}
-                  masked={maskedValue(f.sensitive, saved)} asDate={f.type === "date"} className="flex" />
+                <SensitiveValue leadId={lead._id} field={f.sensitive} hasValue={hasSensitive(f.sensitive)}
+                  masked={f.sensitive === "dob" ? hints.dobMasked : undefined} asDate={f.type === "date"} className="flex" />
               ) : (
                 <p className={cn("text-sm", f.type === "textarea" && "whitespace-pre-wrap")}>
                   {saved || <span className="text-muted-foreground">{emptyText}</span>}

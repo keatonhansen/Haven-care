@@ -325,6 +325,19 @@ describe("logging views, prints and exports", () => {
     await expect(far.identity.mutation(api.auditLog.logRecordAccess, { kind: "export", what: "x" })).rejects.toThrow(/Unlock/);
   });
 
+  it("resident reads never send DOB or diagnoses to the browser; only masked hints", async () => {
+    const t = convexTest(schema, modules);
+    const { home, leadId } = await world(t);
+    const nurse = await staff(t, "nurse", "nursing", home);
+    const lead = await nurse.identity.query(api.leads.get, { id: leadId, sessionId: nurse.sessionId });
+    expect(lead).not.toBeNull();
+    expect(lead!.dateOfBirth).toBeUndefined();
+    expect(lead!.diagnoses).toBeUndefined();
+    expect(JSON.stringify(lead)).not.toMatch(/1942-03-15|CHF/);
+    expect((lead as { phi?: unknown }).phi).toMatchObject({ hasDiagnoses: true, hasPrimaryDiagnosis: true });
+    expect((lead as { phi: { dobMasked: string } }).phi.dobMasked).not.toContain("1942-03-15");
+  });
+
   it("a resident's access history is hidden from people who can't open the record", async () => {
     const t = convexTest(schema, modules);
     const { home, other, leadId } = await world(t);
